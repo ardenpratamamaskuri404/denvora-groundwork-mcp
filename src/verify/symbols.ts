@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { stripCommentsFromSignature, sanitize } from '../core/sanitize.js';
+import { isBlacklistedSecretFile } from '../core/limits.js';
 
 export type SymbolKind =
   | 'function'
@@ -47,15 +48,27 @@ export function resolveDeclarationEntry(packageDir: string, subpath: string = '.
     } catch {}
   }
 
-  // Helper to test if a relative path exists as .d.ts file
+  const resolvedPackageDir = path.resolve(packageDir);
+
+  // Helper to test if a relative path exists as a contained .d.ts / .d.mts / .d.cts file
   const testCandidate = (relPath?: unknown): string | null => {
-    if (typeof relPath !== 'string') return null;
+    if (typeof relPath !== 'string' || !relPath.trim()) return null;
+    if (relPath.includes('\0') || path.isAbsolute(relPath)) return null;
+
     const candidates = [
-      path.resolve(packageDir, relPath),
-      path.resolve(packageDir, relPath + '.d.ts'),
-      path.resolve(packageDir, relPath, 'index.d.ts'),
+      path.resolve(resolvedPackageDir, relPath),
+      path.resolve(resolvedPackageDir, relPath + '.d.ts'),
+      path.resolve(resolvedPackageDir, relPath + '.d.mts'),
+      path.resolve(resolvedPackageDir, relPath + '.d.cts'),
+      path.resolve(resolvedPackageDir, relPath, 'index.d.ts'),
     ];
     for (const c of candidates) {
+      if (!c.startsWith(resolvedPackageDir + path.sep)) continue;
+      if (isBlacklistedSecretFile(c)) continue;
+      const lower = c.toLowerCase();
+      if (!lower.endsWith('.d.ts') && !lower.endsWith('.d.mts') && !lower.endsWith('.d.cts')) {
+        continue;
+      }
       if (fs.existsSync(c) && fs.statSync(c).isFile()) {
         return c;
       }

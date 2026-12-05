@@ -1,7 +1,6 @@
 /**
  * plan_check tool handler.
- * Automated verification and gap detection for project plans.
- * Enforces quality gates in docs/TOOLS.md and docs/TEMPLATES.md.
+ * Automated verification, Secret Shield inspection, and gap detection for project plans.
  */
 
 import { VAGUE_TERMS, TEMPLATES_PACK } from '../plan/pack.js';
@@ -111,9 +110,11 @@ export async function handlePlanCheck(input: PlanCheckInput): Promise<ResultEnve
   const vagueTerms: VagueTermMatch[] = [];
   const crossChecks: CrossCheckMatch[] = [];
 
-  // 1. Secret & Privacy Shield check on Markdown content using centralized redactSecrets
+  // 1. Secret & Privacy Shield check on Markdown content and context fields
+  const serializedContext = Object.keys(context).length > 0 ? JSON.stringify(context) : '';
   const sanitized = redactSecrets(content);
-  if (sanitized !== content) {
+  const contextSanitized = serializedContext ? redactSecrets(serializedContext) : '';
+  if (sanitized !== content || contextSanitized !== serializedContext) {
     const msg = isId
       ? 'Ditemukan pola kredensial atau API key di dalam dokumen rencana.'
       : 'Potential secret key or credential found in the plan document.';
@@ -314,7 +315,7 @@ export async function handlePlanCheck(input: PlanCheckInput): Promise<ResultEnve
     evidence: [
       {
         type: 'project-file',
-        ref: 'docs/TEMPLATES.md',
+        ref: 'groundwork/plan-pack',
         detail: `Executed plan_check rule engine on '${typeKey}' content: status=${status}`,
       },
     ],

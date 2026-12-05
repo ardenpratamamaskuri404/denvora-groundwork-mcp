@@ -7,11 +7,13 @@
 **Ground your AI before it builds.**  
 *Deterministic verification and spec-driven planning MCP server for AI coding assistants.*
 
-[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](package.json)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-stdio%20(JSON--RPC%202.0)-purple.svg)](https://modelcontextprotocol.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7.3%20(Strict)-3178C6.svg)](tsconfig.json)
 [![Security Shield](https://img.shields.io/badge/Secret%20Shield-Active-success.svg)](SECURITY.md)
+
+**[Wiki](wiki/Home.md)** · **[Tools Reference](wiki/Tools-Reference.md)** · **[Skill Integration](wiki/Skill-Integration-Guide.md)** · **[Security Model](SECURITY.md)** · **[Changelog](CHANGELOG.md)**
 
 </div>
 
@@ -19,14 +21,14 @@
 
 ## 💡 Why Groundwork?
 
-AI coding assistants sound convincing even when they are guessing. They hallucinate nonexistent npm methods, use deprecated parameters, start coding before understanding user constraints, and risk exposing sensitive credentials.
+AI coding assistants sound convincing even when they are guessing. They hallucinate nonexistent npm methods, use deprecated parameters, skip planning constraints, and risk exposing sensitive credentials.
 
-**Denvora Groundwork** is an open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that equips AI assistants with deterministic ground truth:
+**Denvora Groundwork** is an open-source [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server built to eliminate hallucinations and guide **Spec-Driven Development (SDD)** alongside [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills):
 
-1. **Verify (Facts over Hallucinations):** True static AST analysis on `.d.ts` declaration files, live npm registry metadata, typosquatting alarms, and OSV vulnerability scanning. Verdicts are strictly three-state: `verified`, `not_found`, or `unverifiable` — **never a guess**.
-2. **Plan (Spec-Driven Development):** Bilingual (Indonesian & English) brainstorming frameworks, PRD Blueprint templates, plan completeness checks, and atomic slice task ordering.
-3. **Secret & Privacy Shield:** Absolute protection for user privacy. Rejects queries targeting `.env`, credentials, SSH/AWS keys, and automatically redacts API keys into `[REDACTED_SECRET]`.
-4. **Zero API Keys & Zero LLM Calls:** Operates 100% deterministically and locally via stdio.
+1. **Verify (Facts over Hallucinations):** True static AST analysis on `.d.ts` declaration files, live npm registry metadata, typosquatting alarms, project dependency audits, and OSV CVE scanning. Verdicts are strictly three-state: `verified`, `not_found`, or `unverifiable` — **never a guess**.
+2. **Plan & Skill Alignment (Spec-Driven Development):** Bilingual (Indonesian & English) brainstorming frameworks, all **9 SDD Blueprint templates**, deterministic mode routing (`plan_mode`), plan completeness gates, and atomic slice task scheduling.
+3. **Secret & Privacy Shield:** Zero-execution sandbox for user privacy. Rejects queries or symlinks targeting `.env`, credentials, SSH/AWS/Kube keys, and automatically redacts API keys, JWTs, and DB credentials into `[REDACTED_SECRET]`.
+4. **Zero API Keys & Zero LLM Calls:** Operates 100% deterministically and locally via `stdio`.
 
 ---
 
@@ -38,64 +40,66 @@ AI coding assistants sound convincing even when they are guessing. They hallucin
 
 ---
 
-## 🛠️ The 10 Public Tools
+## 🛠️ The 12 Public Tools
 
-All tools conform to the stable public schema `groundwork/1`.
+All tools conform to the stable public schema `groundwork/1`. See the complete reference in the **[Tools Wiki](wiki/Tools-Reference.md)**.
 
-### 🔍 Verify Module (npm / TypeScript AST Engine)
+### 🔍 Verify Module (npm / TypeScript AST & Project Audit Engine)
 
 | Tool | What It Does | Verdicts / Evidence |
 |---|---|---|
 | `verify_package` | Checks if an npm package exists, detects typosquat lookalike names, verifies version publication, and inspects TypeScript declaration types (`bundled`, `definitelytyped`, `none`). | `verified`, `not_found`, `unverifiable` |
-| `verify_symbol` | Downloads package tarball into an isolated memory sandbox, extracts `.d.ts` declarations, and runs TypeScript compiler AST analysis (`ts.createProgram`) to prove whether an exported function, class, or type actually exists. | `verified`, `not_found`, `unverifiable` |
-| `suggest_symbol` | Uses Levenshtein distance ranking to recommend the closest real exported symbol names when an AI or developer mistypes an API. | Nearest ranked symbol exports |
-| `scan_vulnerabilities` | Queries the live Open Source Vulnerabilities database (`api.osv.dev`) for CVEs, GHSA advisories, and severity ratings for exact package versions. | Advisory list & CVE IDs |
-| `verify_installed` | Inspects local `node_modules` without internet access. Enforces path confinement and strictly rejects attempts to read `.env` or sensitive project files. | Local package version & export AST |
+| `verify_symbol` | Downloads package tarball into an isolated sandbox (with `@types/*` fallback), extracts `.d.ts` declarations safely, and runs TypeScript compiler AST analysis (`ts.createProgram`) across root or `subpath` exports and optional `kind` filters. | `verified`, `not_found`, `unverifiable` |
+| `suggest_symbol` | Uses Levenshtein + substring ranking to recommend the closest real exported symbol names along with their AST `kind` and `signature`. | Ranked symbol exports + signatures |
+| `scan_vulnerabilities` | Queries `api.osv.dev` for CVEs, GHSA advisories, severity ratings, and `fixedIn` versions (supports exact versions or auto-resolves `latest`). | Advisory list & CVE IDs |
+| `verify_installed` | Inspects local `node_modules` without internet access (with `declaredRange`, `lockfileVersion`, local `@types/*` fallback, and symlink escape containment). | Local package version, lock state & AST |
+| `verify_project` | Read-only batch audit across local `package.json` dependencies: flags missing installs, typosquats, and optional batch OSV vulnerability alerts. | Dependency matrix & batch CVEs |
 
-### 📋 Plan Module (Spec-Driven Development Engine)
+### 📋 Plan & Skill Collaboration Module (Spec-Driven Development Engine)
 
 | Tool | What It Does | Outputs |
 |---|---|---|
-| `plan_brainstorm` | Generates at most 3 focused clarifying questions, scope reduction frameworks (MoSCoW, Smallest Lovable v1), and defaults. Automatically skips questions if user context is already known. Bilingual (EN/ID). | `blockingQuestions`, `frameworks`, `nextStep` |
-| `plan_template` | Generates structured SDD skeletons (`prd`, `brief`, `tasks`, `workflow`, `decisions`) harmonized with [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills) `prd-blueprint.md`. | Bilingual sections & markdown skeleton |
-| `plan_check` | Quality gate for project plans: checks for missing sections, detects ambiguous words (*"fast"*, *"easy"*, *"bagus"*) lacking measurable metrics, verifies non-goals, and flags leaked API keys. | `ready` vs `needs-work` with blocker list |
-| `plan_next_slice` | Parses markdown task lists with checkboxes (`- [ ]`), dependencies (`[after: T1]`), and verification steps (`[verify: npm test]`), returning the next unblocked actionable task. | Next task, blocked tasks, deadlock detection |
+| `plan_mode` | Synchronized [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills) Mode Router (`advisor`, `brainstorm`, `plan`, `workflow`, `build`, `debug`, `review`) returning ordered Groundwork tool calls, Decision Card scaffolding, and offline fallbacks. | Mode, tool pipeline & guardrails |
+| `plan_brainstorm` | Generates at most 3 focused clarifying questions (skipping already-`known` facts) and scope reduction frameworks (`MoSCoW`, `Smallest Lovable v1`). Bilingual (EN/ID). | `blockingQuestions`, `frameworks`, `nextStep` |
+| `plan_template` | Generates structured SDD skeletons for **9 document types** (`brief`, `prd`, `workflow`, `tasks`, `decisions`, `architecture`, `test-plan`, `launch-checklist`, `brainstorm-canvas`) in `lite` or `full` (`en` / `id`). | Bilingual sections & markdown skeleton |
+| `plan_check` | Quality gate for plans & context: checks missing sections, ambiguous terms (*"fast"*, *"easy"*, *"bagus"*) lacking numbers, non-goals, checkboxes, and leaked credentials. | `ready` vs `needs-work` with blocker list |
+| `plan_next_slice` | Parses markdown task lists with checkboxes (`- [ ]`), dependencies (`[after: T1]`), focus tags, and verification steps (`[verify: npm test]`), detecting deadlocks and returning the next unblocked slice. | Next task, blocked tasks, deadlock detection |
 
 ### ⚡ Core Status Tool
 
-- `groundwork_status`: Reports runtime invariants, active security shield boundaries, and transport health over stdio.
+- `groundwork_status`: Reports runtime invariants, tool inventory (`12`), active Secret Shield boundaries, and transport health over stdio.
 
 ---
 
 ## 🛡️ Secret & Privacy Shield
 
-User security and confidentiality are top priorities. Denvora Groundwork enforces hard technical boundaries:
+User security and confidentiality are non-negotiable. Denvora Groundwork enforces hard technical boundaries:
 
-- **Strict File Blacklist:** The server strictly rejects queries targeting sensitive files:
-  - `.env`, `.env.*`, `.env.local`, `.env.production`
-  - `credentials.json`, `client_secrets.json`, `service-account*.json`
-  - `.npmrc`, `.git-credentials`, `.netrc`
-  - `id_rsa`, `id_ed25519`, `*.pem`, `*.key`, `*.keystore`, `*.pfx`, `*.p12`
-  - Sensitive directories: `~/.ssh`, `~/.aws`, `~/.gnupg`
-- **Path Traversal Protection:** Input package names are strictly validated (`isValidPackageName`); path traversals like `../../.env` are immediately blocked.
-- **Credential Auto-Redaction:** Any API keys (`sk-...`, `ghp_...`, `AKIA...`, Bearer tokens) or passwords in plan documents or arguments are automatically replaced with `[REDACTED_SECRET]`.
-- **Zero Code Execution:** Groundwork never runs `npm install`, post-install hooks, or `require()` on downloaded tarballs.
-- **Host Allowlist:** HTTPS network requests are restricted exclusively to `registry.npmjs.org` and `api.osv.dev`.
+- **Strict File Blacklist:** Rejects queries or paths targeting sensitive files and directories:
+  - `.env`, `.env.*`, `.envrc`
+  - `credentials.*`, `client_secrets*.json`, `service-account*.json`, `secrets.*`, `token.json`, `auth.json`
+  - `.npmrc`, `.yarnrc`, `.git-credentials`, `.netrc`, `.htpasswd`, `.pgpass`, `.my.cnf`, `kubeconfig`
+  - `id_*`, `*.pem`, `*.key`, `*.keystore`, `*.jks`, `*.pfx`, `*.p12`
+  - Sensitive directories: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.docker`
+- **Symlink & Path Traversal Protection:** Rejects invalid package identifiers, zip-slip tarballs (backslashes, drive prefixes, `..`), and symlinks resolving outside `projectRoot`.
+- **Credential Auto-Redaction:** Automatically masks API keys (`sk-...`, `ghp_...`, `github_pat_...`, `AKIA...`, `AIza...`, `npm_...`, `xox...`), JWTs, Bearer/Basic headers, URI database passwords (`postgres://user:pass@`), and private key blocks into `[REDACTED_SECRET]`, plus local user home paths via `redactLocalPaths`.
+- **Zero Code Execution:** Never runs `npm install`, lifecycle scripts, or `require()` on third-party packages; extracts only `package.json` and `.d.{ts,mts,cts}` files inside a checksum-verified sandbox.
+- **Strict Host Allowlist:** HTTPS requests are restricted strictly to `registry.npmjs.org` and `api.osv.dev` (standard port, no embedded URL credentials, max 3 allowlisted redirects, streaming byte limits).
 
-See [`SECURITY.md`](SECURITY.md) for our complete security policy and reporting guidelines.
+See [`SECURITY.md`](SECURITY.md) and the **[Security Wiki](wiki/Security-and-Privacy-Shield.md)** for full details.
 
 ---
 
 ## 🚀 Quickstart & Installation
 
-Groundwork runs locally on your machine over standard `stdio` transport. You can install and run it using either **Plan A (Global Instant)** or **Plan B (Local Clone)**:
+Groundwork runs locally on your machine over standard `stdio` transport (Node.js `>= 22.0.0`). Choose **Plan A (Global Instant)** or **Plan B (Local Clone)**:
 
 ### 📦 Choose Your Installation Plan
 
 | Method | Best For | Prerequisites | Command |
 |---|---|---|---|
-| **Plan A: Global Instant** | Quickest setup, zero manual cloning | Node.js (>= 18) | `npx -y denvora-groundwork`<br/>*or* `npx github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Local Clone** | Offline use, custom modification, auditing | Git + Node.js (>= 18) | `node <path-to-repo>/dist/index.js` |
+| **Plan A: Global Instant** | Quickest setup, zero manual cloning | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*or direct GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
+| **Plan B: Local Clone** | Local MCP collaboration, offline audit, contributions | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
 
 ---
 
@@ -123,7 +127,8 @@ Open **MCP Servers** in Antigravity → **Manage MCP Servers** → **View raw co
   "mcpServers": {
     "denvora-groundwork": {
       "command": "node",
-      "args": ["/path/to/denvora-groundwork-mcp/dist/index.js"]
+      "args": ["/path/to/denvora-groundwork-mcp/dist/index.js"],
+      "disabled": false
     }
   }
 }
@@ -184,16 +189,30 @@ Add to `.kiro/settings/mcp.json`:
 
 ## 🤝 Synergy with `denvora-ai-skills`
 
-Denvora Groundwork is designed as the native deterministic engine for [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills):
+Denvora Groundwork is built as the deterministic fact-checking & planning companion for [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills):
 
-- **Skill:** Governs *how* the AI interacts with you (bilingual empathy, mode router, brainstorming questions, and interactive approval).
-- **Groundwork MCP:** Provides the *objective facts* (AST export checking, CVE audits, PRD quality gate scoring, and unblocked task resolution).
+- **`denvora-ai-skills` (Behavior & Safeguards):** Read Before Write, Scoped Edits Only, Dependency Discipline, Decision Cards, Mode Routing, and Honest Reporting.
+- **`denvora-groundwork-mcp` (Sensors & Evidence):** Static `.d.ts` AST verification, batch project dependency & CVE audits, 9-document SDD blueprints, quality gate checks, and `plan_mode` orchestration.
 
-Both can be used together for the ultimate Spec-Driven Development (SDD) experience, or standalone.
+Both work together cleanly or independently (with graceful offline fallback). See the **[Skill Integration Wiki](wiki/Skill-Integration-Guide.md)**.
 
 ---
 
-## 🧪 Development & Verification
+## 📚 Wiki & Documentation
+
+Explore our documentation pages in [`wiki/`](wiki/Home.md):
+- [Wiki Home](wiki/Home.md)
+- [Getting Started](wiki/Getting-Started.md)
+- [Tools Reference (12 Tools)](wiki/Tools-Reference.md)
+- [Skill Integration Guide](wiki/Skill-Integration-Guide.md)
+- [Security & Privacy Shield](wiki/Security-and-Privacy-Shield.md)
+- [Architecture & SDD](wiki/Architecture-and-SDD.md)
+- [Maintenance & Release Guide](wiki/Maintenance-and-Release.md)
+- [Roadmap](wiki/Roadmap.md)
+
+---
+
+## 🧪 Development & Maintenance
 
 ```bash
 # Clone the repository
@@ -206,67 +225,68 @@ npm install
 # Compile strict TypeScript
 npm run build
 
-# Run unit tests (47 tests across 9 suites)
+# Run unit & security test suites
 npm test
 
-# Run end-to-end stdio JSON-RPC client check
-node scratch/test_mcp_client.mjs
+# Run end-to-end stdio JSON-RPC & safety audits
+npm run test:e2e
+npm run audit:safety
+
+# Audit dependencies & inspect npm package tarball
+npm audit --audit-level=high
+npm pack --dry-run
 ```
 
 ---
 
 ## Panduan Penggunaan & Instalasi (Bahasa Indonesia)
 
-Selamat datang di **Denvora Groundwork MCP**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran kode secara deterministik dan menyusun rencana spesifikasi teknis (Spec-Driven Development) sebelum AI mulai menulis kode program.
+Selamat datang di **Denvora Groundwork MCP (`v0.2.0`)**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran package dan kode secara deterministik serta menyusun rencana spesifikasi teknis (**Spec-Driven Development**) sebelum AI mulai menulis kode.
 
 ### ❓ Mengapa AI Coding Membutuhkan Denvora Groundwork?
 
-Ketika berinteraksi dengan AI Coding Assistant (seperti Antigravity, Claude, Cursor, atau Kiro), sering kali AI:
-- **Halusinasi Nama Fungsi/API:** Menyebutkan fungsi atau method package yang sebenarnya tidak pernah ada di library npm.
-- **Mengabaikan Versi:** Menggunakan sintaks lawas atau parameter yang sudah di-*deprecate*.
-- **Typosquatting:** Menggunakan nama package yang mirip dengan aslinya (misalnya `axio` alih-alih `axios`).
-- **Langsung Ngoding Tanpa Rencana:** Membuat kode acak-acakan tanpa arsitektur, batasan non-goals, atau tahapan kerja yang jelas.
-- **Risiko Privasi:** Berpotensi membaca atau memaparkan file rahasia seperti `.env`, kredensial basis data, atau API key.
+Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kiro), sering kali AI:
+- **Halusinasi Nama Fungsi/API:** Menyebutkan method yang tidak pernah ada di library npm.
+- **Mengabaikan Versi:** Memakai sintaks lama yang sudah di-*deprecate* atau tidak ada di versi terpasang.
+- **Risiko Typosquatting & CVE:** Memasang package tiruan berbahaya atau dependency yang punya celah keamanan.
+- **Langsung Ngoding Tanpa Rencana:** Kode melebar ke mana-mana tanpa batasan Non-Goals dan tanpa tes jelas.
+- **Risiko Kebocoran Data:** Tidak sengaja membaca `.env`, token, atau kunci privat.
 
-**Denvora Groundwork MCP** memecahkan masalah ini dengan menyediakan 10 alat deterministik yang berjalan langsung di komputer Anda melalui protokol standar `stdio`, **tanpa biaya API key tambahan** dan **tanpa panggilan LLM eksternal**.
+**Denvora Groundwork MCP** menyelesaikan masalah ini dengan **12 alat deterministik** yang berjalan 100% lokal lewat protokol standar `stdio`, **tanpa biaya API key** dan **tanpa panggilan LLM eksternal**.
 
 ---
 
-### 🌟 Fitur Utama Denvora Groundwork
+### 🌟 Fitur Utama Denvora Groundwork (`v0.2.0`)
 
-1. **Modul Verifikasi (Verify):**
-   - **AST Declaration Analysis:** Mengunduh dan membaca file deklarasi `.d.ts` dari npm secara statis menggunakan TypeScript Compiler API. Verdict yang dihasilkan selalu 3 nilai pasti: `verified`, `not_found`, atau `unverifiable` (**bukan tebakan AI**).
-   - **Pencegahan Typosquatting:** Memeriksa jarak Levenshtein terhadap library populer di npm untuk mencegah serangan malicious package.
-   - **Audit Kerentanan (CVE):** Terhubung langsung ke basis data terbuka OSV (`api.osv.dev`) untuk mendeteksi celah keamanan versi package.
-   - **Saran Nama Symbol (`suggest_symbol`):** Memberikan rekomendasi nama export yang benar jika pengembang atau AI salah mengingat nama fungsi.
+1. **Modul Verifikasi (6 Tools):**
+   - **AST Declaration Analysis (`verify_symbol`):** Mengekstrak file `.d.ts` (termasuk `subpath` & fallback `@types/*`) dan memverifikasi export secara statis lewat TypeScript Compiler API (`verified`, `not_found`, atau `unverifiable`).
+   - **Saran Symbol Akurat (`suggest_symbol`):** Memberi rekomendasi nama export terdekat lengkap dengan tipe (`kind`) dan signature aslinya.
+   - **Audit Proyek & Kerentanan (`verify_project`, `scan_vulnerabilities`):** Mengecek seluruh dependency `package.json` secara batch terhadap typosquatting dan database OSV CVE (`api.osv.dev`).
+   - **Inspeksi Lokal Tanpa Internet (`verify_installed`):** Mengecek `node_modules` lokal, rentang versi `package.json`, `package-lock.json`, serta perlindungan symlink containment.
 
-2. **Modul Rencana (Plan):**
-   - **Brainstorming Terarah:** Menghasilkan maksimal 3 pertanyaan penjelas krusial dan kerangka prioritas (MoSCoW / Smallest Lovable v1).
-   - **Template Spesifikasi Bilingual:** Kerangka siap pakai untuk PRD, Brief, Task, dan Workflow dalam Bahasa Indonesia atau Inggris.
-   - **Pintu Gerbang Kualitas Rencana (`plan_check`):** Mendeteksi rencana yang belum lengkap, menandai kata-kata ambigu (seperti *"cepat"*, *"mudah"*, *"bagus"* tanpa tolok ukur jelas), dan mencegah API key bocor.
-   - **Pelacak Tugas Atomik (`plan_next_slice`):** Memilih tugas berikutnya yang belum terblokir berdasarkan dependensi dan kriteria verifikasi.
+2. **Modul Rencana & Kolaborasi Skill (5 Tools):**
+   - **Mode Router (`plan_mode`):** Selaras langsung dengan [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills) untuk memilih mode kerja (`Advisor`, `Brainstorm`, `Plan`, `Workflow`, `Build`, `Debug`, `Review`), urutan tool Groundwork, dan format Decision Card.
+   - **Brainstorming Terarah (`plan_brainstorm`):** Maksimal 3 pertanyaan penjelas + kerangka prioritas (`MoSCoW` / `Smallest Lovable v1`).
+   - **9 Template SDD Lengkap (`plan_template`):** Mendukung `brief`, `prd`, `workflow`, `tasks`, `decisions`, `architecture`, `test-plan`, `launch-checklist`, dan `brainstorm-canvas` dalam Bahasa Indonesia dan Inggris (`lite` / `full`).
+   - **Gerbang Kualitas (`plan_check`) & Pelacak Tugas (`plan_next_slice`):** Mendeteksi kata ambigu tanpa angka, bagian wajib yang hilang, deadlock dependensi tugas, serta kebocoran secret.
 
-3. **Perisai Privasi & Keamanan (Secret & Privacy Shield):**
-   - **Blacklist File Rahasia:** Menolak secara ketat setiap query atau pembacaan terhadap file `.env`, `.env.*`, `credentials.json`, `id_rsa`, sertifikat `.pem`, dan folder `~/.ssh` / `~/.aws`.
-   - **Sensor Otomatis (Redaction):** Mengubah otomatis semua string API key (`sk-...`, `ghp_...`, token bearer) menjadi teks aman `[REDACTED_SECRET]`.
-   - **Isolasi Sandbox & Tanpa Eksekusi:** Tidak pernah menjalankan skrip instalasi npm atau `require()` terhadap kode luar.
+3. **Perisai Privasi & Anti-Virus / Zero Execution (Secret & Privacy Shield):**
+   - **Dilarang Eksekusi Kode Paket Luar:** Tidak pernah menjalankan `npm install`, `postinstall`, atau `require()` terhadap package pihak ketiga.
+   - **Blacklist File Rahasia & Symlink Guard:** Menolak akses ke `.env*`, `credentials.*`, `token.json`, `id_rsa`, `.pem`, `.key`, `.ssh`, `.aws`, `.kube`, `.docker`, dan menolak symlink yang keluar dari folder proyek.
+   - **Sensor Otomatis (`[REDACTED_SECRET]`):** Menyensor API key (`sk-...`, `AIza...`, `ghp_...`, `npm_...`), JWT, Bearer token, password di URL database (`postgres://user:pass@`), dan path home OS pengguna.
 
 ---
 
 ### 💻 Cara Pemasangan & Konfigurasi (Pilih Plan A atau Plan B)
 
-Anda dapat memilih salah satu metode instalasi di bawah ini:
-
 | Metode | Cocok Untuk | Syarat | Cara Pakai |
 |---|---|---|---|
-| **Plan A: Global Instan (NPX)** | Penggunaan langsung tanpa clone repositori | Node.js (>= 18) | `npx -y denvora-groundwork`<br/>*atau* `npx github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Klon Lokal (Development)** | Modifikasi kode, audit offline, berkontribusi | Git + Node.js (>= 18) | `node <path-ke-repo>/dist/index.js` |
-
----
+| **Plan A: Global Instan (NPX)** | Penggunaan langsung tanpa clone repositori | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*atau dari GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
+| **Plan B: Klon Lokal (Development)** | Kolaborasi MCP lokal, modifikasi, audit offline | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
 
 #### 1. Antigravity IDE & CLI
 
-Buka berkas konfigurasi MCP (`mcp_config.json`) di Antigravity:
+Buka konfigurasi MCP (`mcp_config.json`) di Antigravity:
 
 **Plan A (Global via NPX):**
 ```json
@@ -286,7 +306,8 @@ Buka berkas konfigurasi MCP (`mcp_config.json`) di Antigravity:
   "mcpServers": {
     "denvora-groundwork": {
       "command": "node",
-      "args": ["/path/to/denvora-groundwork-mcp/dist/index.js"]
+      "args": ["/path/to/denvora-groundwork-mcp/dist/index.js"],
+      "disabled": false
     }
   }
 }
@@ -294,7 +315,7 @@ Buka berkas konfigurasi MCP (`mcp_config.json`) di Antigravity:
 
 #### 2. Claude Desktop & Claude Code
 
-Edit file konfigurasi `%APPDATA%\Claude\claude_desktop_config.json` (Windows) atau `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
+Edit `%APPDATA%\Claude\claude_desktop_config.json` (Windows) atau `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 
 **Plan A (Global via NPX):**
 ```json
@@ -345,43 +366,45 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
 
 ---
 
-### 📋 Daftar 10 Alat Groundwork & Contoh Perintah
+### 📋 Daftar 12 Alat Groundwork & Contoh Perintah
 
 | Nama Alat | Fungsi Singkat | Contoh Instruksi ke AI |
 |---|---|---|
-| `verify_package` | Memeriksa eksistensi package npm dan jenis deklarasi TypeScript. | *"Tolong periksa apakah package `lucide-react` ada di npm dan apakah memiliki built-in types."* |
-| `verify_symbol` | Memverifikasi apakah method, function, atau class benar-benar di-export oleh library. | *"Verifikasi apakah `zod` meng-export method `z.string()` sebelum kita gunakan dalam skema."* |
-| `suggest_symbol` | Memberikan alternatif nama export yang tepat jika terjadi typo. | *"Saya lupa nama fungsi di package `date-fns` untuk memformat tanggal, tolong carikan yang tepat."* |
-| `scan_vulnerabilities` | Memeriksa laporan CVE keamanan pada versi package tertentu. | *"Cek apakah `express` versi `4.17.1` memiliki kerentanan keamanan yang tercatat di OSV."* |
-| `verify_installed` | Memeriksa package lokal di folder `node_modules` proyek tanpa internet. | *"Periksa versi `typescript` yang terpasang di proyek lokal kita."* |
-| `plan_brainstorm` | Mengajukan pertanyaan kunci untuk memperjelas kebutuhan fitur baru. | *"Saya ingin membuat fitur ekspor PDF, ajukan pertanyaan klarifikasi sebelum mulai merancang."* |
-| `plan_template` | Menyediakan cetak biru dokumen teknis (PRD, Tasks, Architecture). | *"Buatkan template PRD Blueprint untuk modul autentikasi pengguna."* |
-| `plan_check` | Memvalidasi kelengkapan dokumen rencana dan mendeteksi ambiguitas. | *"Tolong audit file `specs.md`, pastikan tidak ada istilah ambigu dan semua kriteria verifikasi terpenuhi."* |
-| `plan_next_slice` | Menentukan langkah berikutnya yang belum terhambat dependensi. | *"Baca daftar tugas di `TODO.md` dan beri tahu saya task mana yang harus dikerjakan selanjutnya."* |
-| `groundwork_status` | Memeriksa status kesehatan server dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
+| `groundwork_status` | Memeriksa status kesehatan server (`v0.2.0`) dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
+| `verify_package` | Memeriksa eksistensi package npm, deprecation, lookalike, dan tipe TS. | *"Periksa apakah package `lucide-react` aman dan punya tipe bawaan."* |
+| `verify_symbol` | Memverifikasi method/class/type di `.d.ts` (mendukung `subpath` & `@types/*`). | *"Verifikasi apakah `zod` meng-export `z` sebelum dipakai."* |
+| `suggest_symbol` | Memberikan saran export terdekat lengkap dengan `kind` dan signature-nya. | *"Carikan nama fungsi format tanggal yang benar di `date-fns`."* |
+| `scan_vulnerabilities` | Memeriksa laporan CVE keamanan di OSV (otomatis `latest` jika versi kosong). | *"Cek apakah `express` versi `4.17.1` punya kerentanan di OSV."* |
+| `verify_installed` | Mengecek package lokal di `node_modules`, `package.json`, dan lockfile. | *"Periksa versi `typescript` yang terpasang di proyek lokal ini."* |
+| `verify_project` | Audit massal `package.json`: dependency hilang, typosquat, & batch CVE OSV. | *"Audit seluruh dependency proyek ini dan cek CVE-nya lewat `verify_project`."* |
+| `plan_mode` | Router mode kolaborasi `denvora-ai-skills` + urutan alat yang harus dijalankan. | *"Saya mau bikin fitur baru, tentukan mode kerja dan langkah alatnya."* |
+| `plan_brainstorm` | Mengajukan maks 3 pertanyaan penjelas & kerangka prioritas fitur. | *"Ajukan pertanyaan klarifikasi sebelum kita merancang modul ekspor PDF."* |
+| `plan_template` | Menyediakan 9 cetak biru dokumen SDD (`prd`, `workflow`, `architecture`, dll). | *"Buatkan template PRD Blueprint dan Workflow untuk proyek kasir."* |
+| `plan_check` | Memvalidasi rencana, mendeteksi kata ambigu, non-goals, dan kebocoran key. | *"Audit file `PRD.md`, pastikan statusnya ready sebelum koding."* |
+| `plan_next_slice` | Menentukan task berikutnya yang tidak terblokir dependensi beserta tesnya. | *"Baca `TASKS.md` dan ambil 1 task berikutnya yang siap dikerjakan."* |
 
 ---
 
 ### 🤝 Sinergi dengan `denvora-ai-skills`
 
-Denvora Groundwork bekerja secara selaras dengan repositori [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills):
-- **`denvora-ai-skills`:** Mengatur pola pikir, gaya komunikasi empatik bilingual, routing alur kerja, dan interaksi persetujuan dengan pengguna.
-- **`denvora-groundwork-mcp`:** Menyediakan validasi teknis faktual (AST TypeScript nyata, skor lolos gate PRD, audit CVE, dan pemilihan task atomik).
+Denvora Groundwork bekerja selaras dengan repositori [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills):
+- **`denvora-ai-skills`:** Mengatur disiplin kerja AI (Read Before Write, Scoped Edits, komunikasi empatik bilingual, Decision Cards, dan laporan jujur).
+- **`denvora-groundwork-mcp`:** Menyediakan bukti teknis deterministik (analisis AST TypeScript nyata, audit CVE proyek, 9 template SDD, `plan_mode` router, dan pelacakan task atomik).
 
 ---
 
 ## 📚 Core Principles
 
 - **Deterministic Facts:** Static AST declaration analysis without guessing or hallucinating APIs.
-- **Spec-Driven Planning:** Structured bilingual (ID / EN) templates for PRD, tasks, workflows, and briefs.
-- **Strict Privacy Shield:** Hardened boundary blocking credentials, `.env`, and secret leakage.
+- **Spec-Driven Planning:** Structured bilingual (ID / EN) templates across 9 SDD document types.
+- **Strict Privacy & Security Shield:** Zero third-party code execution, tarball/symlink sandboxing, and automatic secret redaction.
 - **Zero API Keys & Zero External LLM Calls:** 100% local, lightweight, and deterministic execution.
 
 ---
 
 ## 🤝 Contributing & Community
 
-Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request or submitting issues.
+Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and the [`wiki/`](wiki/Home.md) before opening a pull request or submitting issues.
 
 ---
 

@@ -1,21 +1,34 @@
 import { LIMITS } from './limits.js';
 
 /**
- * Common regex patterns for credentials, tokens, and private keys.
+ * Common regex patterns for credentials, tokens, URI passwords, and private keys.
  */
-const SECRET_PATTERNS = [
-  // OpenAI, Anthropic, Gemini, Stripe keys
-  /(?:sk|pk|rk)[_-](?:live|test|proj|ant)?[a-zA-Z0-9_\-]{20,}/g,
+const SECRET_PATTERNS: Array<{ pattern: RegExp; isKeyValue?: boolean; isUriCreds?: boolean }> = [
+  // OpenAI, Anthropic, Stripe secret keys
+  { pattern: /(?:sk|pk|rk)[_-](?:live|test|proj|ant)?[a-zA-Z0-9_\-]{20,}/g },
   // GitHub Personal Access Tokens (classic & fine-grained)
-  /gh[pousr]_[a-zA-Z0-9]{36,}/g,
+  { pattern: /(?:gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_[a-zA-Z0-9_]{22,})/g },
   // AWS Access Key ID
-  /(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}/g,
-  // Bearer tokens in headers or text
-  /Bearer\s+[a-zA-Z0-9_\-\.]{20,}/gi,
+  { pattern: /(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}/g },
+  // Google / Gemini API keys
+  { pattern: /AIza[0-9A-Za-z\-_]{35}/g },
+  // npm access tokens
+  { pattern: /npm_[a-zA-Z0-9]{36,}/g },
+  // Slack tokens
+  { pattern: /xox[baprs]-[0-9a-zA-Z-]{10,}/g },
+  // JWT tokens (header.payload.signature)
+  { pattern: /eyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}/g },
+  // Bearer / Basic tokens in headers or text
+  { pattern: /(?:Bearer|Basic)\s+[a-zA-Z0-9_\-\.=+/]{20,}/gi },
+  // Embedded credentials inside database/HTTP URLs (e.g. postgres://user:pass@host)
+  { pattern: /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:\s/@]+):([^@\s]+)@/g, isUriCreds: true },
   // Generic password/api-key assignments
-  /(?:password|api_key|apikey|secret|token|auth_token)\s*[:=]\s*["']?([^\s"';&]+)["']?/gi,
+  {
+    pattern: /(?:password|passwd|api_key|apikey|secret|client_secret|access_token|refresh_token|token|auth_token|private_key)\s*[:=]\s*["']?([^\s"';&]+)["']?/gi,
+    isKeyValue: true,
+  },
   // Private Key blocks
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  { pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
 ];
 
 /**
@@ -25,13 +38,16 @@ export function redactSecrets(text: string): string {
   if (!text) return text;
   let result = text;
 
-  for (const pattern of SECRET_PATTERNS) {
-    result = result.replace(pattern, (match) => {
-      // If it's a key-value assignment like password="xyz", keep the key name and redact the value
-      if (match.toLowerCase().includes('password') || match.toLowerCase().includes('key') || match.toLowerCase().includes('secret') || match.toLowerCase().includes('token')) {
-        const parts = match.split(/[:=]/);
-        if (parts.length >= 2 && parts[0]) {
-          return `${parts[0]}=[REDACTED_SECRET]`;
+  for (const { pattern, isKeyValue, isUriCreds } of SECRET_PATTERNS) {
+    const regex = new RegExp(pattern.source, pattern.flags);
+    result = result.replace(regex, (match, g1) => {
+      if (isUriCreds && g1) {
+        return `${g1}[REDACTED_SECRET]@`;
+      }
+      if (isKeyValue) {
+        const sepIdx = match.search(/[:=]/);
+        if (sepIdx > 0) {
+          return `${match.slice(0, sepIdx).trim()}=[REDACTED_SECRET]`;
         }
       }
       return '[REDACTED_SECRET]';
@@ -39,6 +55,17 @@ export function redactSecrets(text: string): string {
   }
 
   return result;
+}
+
+/**
+ * Masks local machine paths / home directories in external-facing strings
+ * so OS usernames and local directory structures are not accidentally leaked.
+ */
+export function redactLocalPaths(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/[A-Za-z]:\\Users\\[^\\\/\s]+/gi, '~')
+    .replace(/\/(?:Users|home)\/[^\/\s]+/g, '~');
 }
 
 /**

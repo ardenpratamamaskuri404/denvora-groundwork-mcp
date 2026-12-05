@@ -1,10 +1,11 @@
 /**
- * Typosquatting detection against known popular packages.
- * Enforces security rules in docs/SECURITY.md and docs/TOOLS.md.
+ * Typosquatting detection against curated popular npm packages.
+ * Resolves dataset relative to package root so global npx / stdio installs work reliably.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 let cachedPopularPackages: string[] | null = null;
 
@@ -12,11 +13,17 @@ export function loadPopularPackages(): string[] {
   if (cachedPopularPackages) return cachedPopularPackages;
 
   try {
-    const listPath = path.resolve('data/popular-packages.json');
+    const currentFile = fileURLToPath(import.meta.url);
+    const packageRoot = path.resolve(path.dirname(currentFile), '..', '..');
+    const listPath = path.join(packageRoot, 'data', 'popular-packages.json');
+
     if (fs.existsSync(listPath)) {
       const content = fs.readFileSync(listPath, 'utf-8');
-      cachedPopularPackages = JSON.parse(content);
-      return cachedPopularPackages || [];
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) {
+        cachedPopularPackages = parsed.map((p) => String(p).toLowerCase());
+        return cachedPopularPackages;
+      }
     }
   } catch {
     // Fallback to inline minimal critical packages

@@ -1,11 +1,11 @@
 /**
- * npm Registry Client with safeFetch and disk caching.
- * Enforces rules in docs/ARCHITECTURE.md and docs/SECURITY.md.
+ * npm Registry Client with safeFetch, size limits, and disk caching.
+ * Enforces SECURITY.md host allowlisting and privacy boundaries.
  */
 
-import { safeFetch } from '../core/http.js';
+import { safeFetch, readBodyBufferWithLimit } from '../core/http.js';
 import { defaultCache } from '../core/cache.js';
-import { sanitize } from '../core/sanitize.js';
+import { LIMITS, isValidPackageName } from '../core/limits.js';
 
 export interface PackageVersionMetadata {
   name: string;
@@ -51,6 +51,15 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
   cache: 'hit' | 'miss' | 'stale';
 }> {
   const normalized = packageName.trim();
+  if (!isValidPackageName(normalized)) {
+    return {
+      metadata: null,
+      status: 'error',
+      error: `Invalid npm package identifier: '${normalized}'`,
+      cache: 'miss',
+    };
+  }
+
   const cacheKey = `npm:pkg:${normalized}`;
 
   // Check disk cache first
@@ -72,7 +81,9 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
   const registryUrl = `https://registry.npmjs.org/${encodedName}`;
 
   try {
-    const response = await safeFetch(registryUrl);
+    const response = await safeFetch(registryUrl, {
+      maxBytes: LIMITS.MAX_JSON_RESPONSE_BYTES,
+    });
 
     if (response.status === 404) {
       return {
@@ -83,7 +94,6 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
     }
 
     if (!response.ok) {
-      // If we have stale cache, fall back to it
       if (cached) {
         return {
           metadata: cached.data,
@@ -100,7 +110,8 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
       };
     }
 
-    const data = (await response.json()) as PackageMetadata;
+    const buf = await readBodyBufferWithLimit(response, LIMITS.MAX_JSON_RESPONSE_BYTES);
+    const data = JSON.parse(buf.toString('utf-8')) as PackageMetadata;
 
     // Cache the fresh metadata
     defaultCache.set(cacheKey, data, REGISTRY_TTL_MS);
@@ -111,7 +122,6 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
       cache: cached ? 'stale' : 'miss',
     };
   } catch (err: unknown) {
-    // Offline or network error: return stale cache if available
     if (cached) {
       return {
         metadata: cached.data,
@@ -134,6 +144,7 @@ export async function fetchPackageMetadata(packageName: string): Promise<{
  * Checks whether a separate @types/<pkg> package exists on npm.
  */
 export async function checkDefinitelyTyped(packageName: string): Promise<boolean> {
+  if (!isValidPackageName(packageName)) return false;
   if (packageName.startsWith('@types/')) return true;
 
   const dtName = packageName.startsWith('@')

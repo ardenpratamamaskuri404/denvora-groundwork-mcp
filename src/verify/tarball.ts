@@ -1,6 +1,6 @@
 /**
  * Tarball extraction sandbox and integrity verification.
- * Enforces security invariants in docs/SECURITY.md and docs/ARCHITECTURE.md.
+ * Enforces zero-execution static analysis, zip-slip guards, and checksum verification.
  */
 
 import fs from 'node:fs';
@@ -8,9 +8,8 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import * as tar from 'tar';
-import { safeFetch } from '../core/http.js';
-import { LIMITS } from '../core/limits.js';
-import { defaultCache } from '../core/cache.js';
+import { safeFetch, readBodyBufferWithLimit } from '../core/http.js';
+import { LIMITS, isBlacklistedSecretFile } from '../core/limits.js';
 
 export class TarballSecurityError extends Error {
   constructor(message: string) {
@@ -25,31 +24,34 @@ export interface ExtractedPackage {
   cleanup: () => void;
 }
 
+function safeDigestEqual(expected: string, actual: string): boolean {
+  const a = Buffer.from(expected, 'utf-8');
+  const b = Buffer.from(actual, 'utf-8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /**
- * Verifies sha512 integrity string or sha1 shasum against a Buffer.
+ * Verifies SRI integrity string (sha512/sha384/sha256/sha1) or hex sha1 shasum against a Buffer.
+ * Fails closed on any unrecognized non-empty integrity string.
  */
 export function verifyIntegrity(buffer: Buffer, integrityOrShasum?: string): boolean {
-  if (!integrityOrShasum) return true; // If registry has no integrity hash, allow fallback
+  if (!integrityOrShasum || !integrityOrShasum.trim()) return true; // Only allow fallback when registry omits hash
+  const trimmed = integrityOrShasum.trim();
 
-  if (integrityOrShasum.startsWith('sha512-')) {
-    const expected = integrityOrShasum.replace('sha512-', '');
-    const actual = crypto.createHash('sha512').update(buffer).digest('base64');
-    return expected === actual;
-  }
-
-  if (integrityOrShasum.startsWith('sha1-')) {
-    const expected = integrityOrShasum.replace('sha1-', '');
-    const actual = crypto.createHash('sha1').update(buffer).digest('base64');
-    return expected === actual;
+  const sriMatch = trimmed.match(/^(sha512|sha384|sha256|sha1)-(.+)$/);
+  if (sriMatch) {
+    const [, alg, expected] = sriMatch;
+    const actual = crypto.createHash(alg!).update(buffer).digest('base64');
+    return safeDigestEqual(expected!, actual);
   }
 
   // Hex sha1 (shasum)
-  if (/^[a-f0-9]{40}$/i.test(integrityOrShasum)) {
+  if (/^[a-f0-9]{40}$/i.test(trimmed)) {
     const actual = crypto.createHash('sha1').update(buffer).digest('hex');
-    return integrityOrShasum.toLowerCase() === actual.toLowerCase();
+    return safeDigestEqual(trimmed.toLowerCase(), actual.toLowerCase());
   }
 
-  return true;
+  return false;
 }
 
 /**
@@ -60,7 +62,6 @@ export async function downloadAndExtractTarball(
   tarballUrl: string,
   integrity?: string
 ): Promise<ExtractedPackage> {
-  // Download tarball
   const response = await safeFetch(tarballUrl, {
     maxBytes: LIMITS.MAX_COMPRESSED_TARBALL_BYTES,
   });
@@ -69,58 +70,76 @@ export async function downloadAndExtractTarball(
     throw new Error(`Failed to download tarball: HTTP ${response.status}`);
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  // Check size cap
-  if (buffer.length > LIMITS.MAX_COMPRESSED_TARBALL_BYTES) {
-    throw new TarballSecurityError(
-      `Tarball size (${buffer.length} bytes) exceeds maximum limit (${LIMITS.MAX_COMPRESSED_TARBALL_BYTES} bytes).`
-    );
-  }
+  const buffer = await readBodyBufferWithLimit(response, LIMITS.MAX_COMPRESSED_TARBALL_BYTES);
 
   // Check integrity
   if (integrity && !verifyIntegrity(buffer, integrity)) {
     throw new TarballSecurityError('Tarball integrity verification failed (checksum mismatch).');
   }
 
-  // Create isolated temp directory
-  const tempDir = path.join(
-    os.tmpdir(),
-    'denvora-tarball-' + Date.now() + '-' + Math.random().toString(36).slice(2)
-  );
+  // Create isolated temp directory with unpredictable suffix
+  const nonce = crypto.randomBytes(8).toString('hex');
+  const tempDir = path.join(os.tmpdir(), `denvora-tarball-${Date.now()}-${nonce}`);
   fs.mkdirSync(tempDir, { recursive: true, mode: 0o700 });
+  const resolvedTempDir = path.resolve(tempDir);
 
   let fileCount = 0;
   let totalExtractedBytes = 0;
 
-  // Safe tar parser stream
   const tarballPath = path.join(tempDir, 'package.tgz');
-  fs.writeFileSync(tarballPath, buffer);
+  fs.writeFileSync(tarballPath, buffer, { mode: 0o600 });
 
   try {
     await tar.extract({
       file: tarballPath,
       cwd: tempDir,
       strict: true,
+      preservePaths: false,
       filter: (filePath, entry) => {
-        // Safe extract guards:
-        // 1. Prevent path traversal
-        if (filePath.includes('..') || path.isAbsolute(filePath)) {
+        const normalized = filePath.replace(/\\/g, '/');
+
+        // 1. Prevent null-byte injection, backslashes, drive prefixes, path traversal, or absolute paths
+        if (
+          filePath.includes('\0') ||
+          filePath.includes('\\') ||
+          /^[a-zA-Z]:/.test(normalized) ||
+          normalized.split('/').includes('..') ||
+          path.posix.isAbsolute(normalized) ||
+          path.isAbsolute(filePath)
+        ) {
           throw new TarballSecurityError(`Path traversal attempt detected in tarball: ${filePath}`);
         }
 
-        // 2. Reject symlinks escaping root
-        if ('type' in entry && (entry.type === 'SymbolicLink' || entry.type === 'Link')) {
-          return false; // Skip links completely
+        const resolvedTarget = path.resolve(resolvedTempDir, normalized);
+        if (
+          resolvedTarget !== resolvedTempDir &&
+          !resolvedTarget.startsWith(resolvedTempDir + path.sep)
+        ) {
+          throw new TarballSecurityError(`Tarball entry escapes extraction sandbox: ${filePath}`);
         }
 
-        // 3. Only keep declaration files and package.json
-        const isPkgJson = filePath.endsWith('package.json');
+        // 2. Reject symlinks, hardlinks, FIFOs, and special device entries
+        const entryType = 'type' in entry ? String(entry.type) : 'File';
+        if (entryType !== 'File' && entryType !== 'Directory') {
+          return false;
+        }
+
+        if (entryType === 'Directory') {
+          return !isBlacklistedSecretFile(normalized);
+        }
+
+        // 3. Reject any blacklisted secret files bundled by mistake
+        if (isBlacklistedSecretFile(normalized)) {
+          return false;
+        }
+
+        // 4. Strict allowlist: ONLY exact package.json or TypeScript declaration files
+        const base = path.posix.basename(normalized).toLowerCase();
+        const isPkgJson = base === 'package.json';
         const isDts =
-          filePath.endsWith('.d.ts') ||
-          filePath.endsWith('.d.mts') ||
-          filePath.endsWith('.d.cts');
+          base.endsWith('.d.ts') ||
+          base.endsWith('.d.mts') ||
+          base.endsWith('.d.cts');
 
         if (!isPkgJson && !isDts) {
           return false;
@@ -151,11 +170,9 @@ export async function downloadAndExtractTarball(
       },
     });
   } catch (err) {
-    // Clean up on failure
     try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
     throw err;
   } finally {
-    // Remove the compressed tarball file to save space
     try { fs.unlinkSync(tarballPath); } catch {}
   }
 

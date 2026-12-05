@@ -1,12 +1,13 @@
 /**
- * Local disk cache with TTL and integrity keys.
- * Harmonized with docs/ARCHITECTURE.md and docs/SECURITY.md.
+ * Local disk cache with TTL, integrity keys, and atomic collision-free writes.
+ * Aligned with SECURITY.md.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { isBlacklistedSecretFile } from './limits.js';
 
 export interface CacheEntry<T> {
   key: string;
@@ -20,7 +21,13 @@ export class DiskCache {
   private baseDir: string;
 
   constructor(customDir?: string) {
-    this.baseDir = customDir || process.env.CACHE_DIR || path.join(os.homedir(), '.denvora', 'groundwork-cache');
+    const candidate =
+      customDir || process.env.CACHE_DIR || path.join(os.homedir(), '.denvora', 'groundwork-cache');
+    const resolved = path.resolve(candidate);
+    // Fallback safely if CACHE_DIR somehow points to a blacklisted credential directory
+    this.baseDir = isBlacklistedSecretFile(resolved)
+      ? path.join(os.tmpdir(), 'denvora-groundwork-cache')
+      : resolved;
     this.ensureDir(this.baseDir);
   }
 
@@ -43,7 +50,10 @@ export class DiskCache {
 
     try {
       const raw = fs.readFileSync(filePath, 'utf-8');
-      const entry: CacheEntry<T> = JSON.parse(raw);
+      const entry = JSON.parse(raw) as CacheEntry<T>;
+      if (!entry || typeof entry !== 'object' || entry.key !== key) {
+        return null;
+      }
       const age = Date.now() - entry.cachedAt;
       const isStale = age > entry.ttlMs;
 
@@ -58,7 +68,8 @@ export class DiskCache {
 
   public set<T>(key: string, data: T, ttlMs: number, integrity?: string): void {
     const filePath = this.getFilePath(key);
-    const tempPath = `${filePath}.${Date.now()}.tmp`;
+    const nonce = crypto.randomBytes(6).toString('hex');
+    const tempPath = `${filePath}.${Date.now()}.${nonce}.tmp`;
 
     const entry: CacheEntry<T> = {
       key,
@@ -69,7 +80,7 @@ export class DiskCache {
     };
 
     try {
-      fs.writeFileSync(tempPath, JSON.stringify(entry), 'utf-8');
+      fs.writeFileSync(tempPath, JSON.stringify(entry), { encoding: 'utf-8', mode: 0o600 });
       fs.renameSync(tempPath, filePath);
     } catch {
       // Clean up temp file on failure

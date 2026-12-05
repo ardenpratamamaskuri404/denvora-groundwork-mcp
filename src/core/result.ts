@@ -1,6 +1,6 @@
 /**
  * Public result envelope and verdict types (groundwork/1).
- * Harmonized with docs/TOOLS.md and docs/ARCHITECTURE.md.
+ * Aligned with Tools Reference contract.
  */
 
 import { sanitize } from './sanitize.js';

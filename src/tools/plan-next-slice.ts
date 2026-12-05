@@ -2,10 +2,10 @@
  * plan_next_slice tool handler.
  * Parses markdown task lists with checkboxes, dependencies ([after: T1]), and verify steps ([verify: ...]),
  * returning the next unblocked actionable task and dependency state.
- * Harmonized with docs/TOOLS.md and docs/TEMPLATES.md.
  */
 
 import { createResult, createUnverifiable, ResultEnvelope } from '../core/result.js';
+import { redactSecrets } from '../core/sanitize.js';
 
 export interface PlanNextSliceInput {
   tasksText: string;
@@ -136,12 +136,12 @@ export async function handlePlanNextSlice(
 
     tasks.push({
       id,
-      title: rest || `Task ${id}`,
+      title: redactSecrets(rest || `Task ${id}`),
       completed,
       dependsOn,
-      verify: verify || 'Verification step not specified',
+      verify: redactSecrets(verify || 'Verification step not specified'),
       focusTag,
-      rawLine: line,
+      rawLine: redactSecrets(line),
     });
   }
 

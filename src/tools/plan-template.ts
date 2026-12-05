@@ -1,8 +1,7 @@
 /**
  * plan_template tool handler.
  * Generates structured specifications and blueprints.
- * Direct mirror of denvora-ai-skills references/prd-blueprint.md.
- * Harmonized with docs/TOOLS.md and docs/TEMPLATES.md.
+ * Direct mirror of denvora-ai-skills SDD Blueprint (en + id).
  */
 
 import { TEMPLATES_PACK, TemplateDef, TemplateSectionDef } from '../plan/pack.js';
@@ -110,7 +109,7 @@ export async function handlePlanTemplate(input: PlanTemplateInput): Promise<Resu
     evidence: [
       {
         type: 'project-file',
-        ref: 'docs/TEMPLATES.md',
+        ref: 'groundwork/plan-pack',
         detail: `Generated '${typeKey}' template (${level}, ${language}) with ${renderedSections.length} sections matching SDD blueprint`,
       },
     ],

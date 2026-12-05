@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createGroundworkServer } from '../../src/server.js';
 
 describe('Server Initialization and Tool Registration (src/server.ts)', () => {
-  it('creates an McpServer instance with all 10 expected tools registered', () => {
+  it('creates an McpServer instance with all 12 expected tools registered', () => {
     const server = createGroundworkServer() as any;
     expect(server).toBeDefined();
     expect(server.server).toBeDefined();
@@ -16,16 +16,18 @@ describe('Server Initialization and Tool Registration (src/server.ts)', () => {
       'suggest_symbol',
       'scan_vulnerabilities',
       'verify_installed',
+      'verify_project',
       'plan_brainstorm',
       'plan_template',
       'plan_check',
       'plan_next_slice',
+      'plan_mode',
     ];
 
     for (const expected of expectedTools) {
       expect(registeredToolNames).toContain(expected);
     }
 
-    expect(registeredToolNames.length).toBe(10);
+    expect(registeredToolNames.length).toBe(12);
   });
 });

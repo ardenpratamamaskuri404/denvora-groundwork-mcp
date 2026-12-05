@@ -1,12 +1,13 @@
 /**
  * verify_package tool handler.
- * Harmonized with docs/TOOLS.md.
+ * Aligned with Tools Reference & Security Shield.
  */
 
 import { fetchPackageMetadata, checkDefinitelyTyped, PackageVersionMetadata } from '../verify/registry.js';
 import { checkTyposquat } from '../verify/typosquat.js';
 import { createResult, createUnverifiable, ResultEnvelope } from '../core/result.js';
 import { sanitize } from '../core/sanitize.js';
+import { isBlacklistedSecretFile, isValidPackageName } from '../core/limits.js';
 
 export interface VerifyPackageInput {
   name: string;
@@ -37,13 +38,15 @@ export interface VerifyPackageData {
 export async function handleVerifyPackage(input: VerifyPackageInput): Promise<ResultEnvelope<VerifyPackageData>> {
   const packageName = input.name ? input.name.trim() : '';
 
-  if (!packageName) {
+  if (!packageName || isBlacklistedSecretFile(packageName) || !isValidPackageName(packageName)) {
     return createUnverifiable(
       'verify_package',
       'invalid_input',
-      'Package name must not be empty',
+      packageName
+        ? `Invalid or restricted npm package name '${sanitize(packageName, 100)}'`
+        : 'Package name must not be empty',
       {
-        name: '',
+        name: packageName ? sanitize(packageName, 100) : '',
         exists: false,
         requestedVersion: input.version || 'latest',
         versionExists: false,

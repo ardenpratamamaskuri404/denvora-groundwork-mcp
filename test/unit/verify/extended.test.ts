@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { handleSuggestSymbol } from '../../../src/tools/suggest-symbol.js';
 import { handleScanVulnerabilities } from '../../../src/tools/scan-vulnerabilities.js';
 import { handleVerifyInstalled } from '../../../src/tools/verify-installed.js';
+import { handleVerifyProject } from '../../../src/tools/verify-project.js';
 
 describe('Verify Module Extended: suggest, scan, installed (Phase 3)', () => {
   it('suggest_symbol recommends real exports for misremembered names (zod -> z)', async () => {
@@ -86,5 +87,19 @@ describe('Verify Module Extended: suggest, scan, installed (Phase 3)', () => {
 
     expect(res.verdict).toBe('unverifiable');
     expect(res.reason).toBe('not_installed');
+  });
+
+  it('verify_project audits local package.json dependencies offline and blocks secret roots', async () => {
+    const blocked = await handleVerifyProject({ projectRoot: '/home/user/.ssh' });
+    expect(blocked.verdict).toBe('unverifiable');
+    expect(blocked.reason).toBe('invalid_input');
+
+    const res = await handleVerifyProject({
+      includeDev: false,
+      checkVulnerabilities: false,
+    });
+    expect(res.verdict).toBe('verified');
+    expect(res.data.auditedCount).toBeGreaterThan(0);
+    expect(res.data.dependencies.some((d) => d.package === 'zod')).toBe(true);
   });
 });

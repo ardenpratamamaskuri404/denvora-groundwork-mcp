@@ -59,4 +59,18 @@ MIIEowIBAAKCAQEA0Y...
     expect(result).toContain('[REDACTED_SECRET]');
     expect(result.length).toBeLessThanOrEqual(60);
   });
+
+  it('redacts URI credentials, JWTs, Google keys, and npm tokens', () => {
+    const fakeGoogle = ['AIza', 'FakeExampleKey1234567890abcdefghijklmnop'].join('');
+    const fakeNpm = ['npm_', 'fake1234567890abcdefghijklmnopqrstuvwxyz12'].join('');
+    const fakeJwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTYifQ', 'somesignaturepart123'].join('.');
+    const dbUri = 'postgres://admin:supersecret99@db.example.com/prod';
+
+    const redacted = redactSecrets(`${fakeGoogle} ${fakeNpm} ${fakeJwt} ${dbUri}`);
+    expect(redacted).not.toContain(fakeGoogle);
+    expect(redacted).not.toContain(fakeNpm);
+    expect(redacted).not.toContain(fakeJwt);
+    expect(redacted).not.toContain('supersecret99');
+    expect(redacted).toContain('[REDACTED_SECRET]');
+  });
 });

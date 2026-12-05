@@ -1,7 +1,7 @@
 /**
  * Denvora Groundwork MCP Server.
  * Implements Model Context Protocol over stdio transport.
- * Public contract defined in docs/TOOLS.md (groundwork/1).
+ * Public contract: groundwork/1 (v0.2.0).
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -14,22 +14,24 @@ import { handleVerifySymbol } from './tools/verify-symbol.js';
 import { handleSuggestSymbol } from './tools/suggest-symbol.js';
 import { handleScanVulnerabilities } from './tools/scan-vulnerabilities.js';
 import { handleVerifyInstalled } from './tools/verify-installed.js';
+import { handleVerifyProject } from './tools/verify-project.js';
 
 // Plan Module Handlers
 import { handlePlanBrainstorm } from './tools/plan-brainstorm.js';
 import { handlePlanTemplate } from './tools/plan-template.js';
 import { handlePlanCheck } from './tools/plan-check.js';
 import { handlePlanNextSlice } from './tools/plan-next-slice.js';
+import { handlePlanMode } from './tools/plan-mode.js';
 
 export function createGroundworkServer(): McpServer {
   const server = new McpServer(
     {
       name: 'denvora-groundwork',
-      version: '0.1.0',
+      version: '0.2.0',
     },
     {
       instructions:
-        'Denvora Groundwork provides deterministic package/symbol verification and structured project planning without LLM calls or API keys. Always consult Groundwork before importing unverified libraries or drafting project specifications.',
+        'Denvora Groundwork provides deterministic npm/TypeScript verification, read-only project dependency auditing, and spec-driven planning aligned with denvora-ai-skills. Zero LLM calls, zero API keys, and strict Secret & Privacy Shield protection.',
     }
   );
 
@@ -47,18 +49,19 @@ export function createGroundworkServer(): McpServer {
         confidence: 'high',
         data: {
           server: 'denvora-groundwork',
-          version: '0.1.0',
+          version: '0.2.0',
           schema: 'groundwork/1',
           transport: 'stdio (JSON-RPC 2.0)',
+          toolCount: 12,
           capabilities: {
-            verifyModule: 'npm/TypeScript static analysis (Phase 1-3)',
-            planModule: 'Spec-Driven Development templates & checks (Phase 4)',
-            secretShield: 'active (auto-redaction & blacklisted file rejection)',
+            verifyModule: 'npm/TypeScript AST analysis, OSV CVE audit & project dependency health',
+            planModule: 'Spec-Driven Development templates (9 docs), quality gate & denvora-ai-skills mode router',
+            secretShield: 'active (file blacklist, symlink containment, tarball sandbox, auto-redaction)',
           },
           invariants: [
             'Zero external LLM calls',
             'Zero API keys required',
-            'Static analysis only — no code execution',
+            'Static AST analysis only — no package code execution',
             'Honest three-state verdicts (verified, not_found, unverifiable)',
           ],
         },
@@ -66,7 +69,7 @@ export function createGroundworkServer(): McpServer {
           {
             type: 'project-file',
             ref: 'package.json',
-            detail: 'Local stdio execution in strict TypeScript runtime',
+            detail: 'Local stdio execution in strict TypeScript runtime (v0.2.0)',
           },
         ],
       });
@@ -110,8 +113,13 @@ export function createGroundworkServer(): McpServer {
     {
       package: z.string().describe('npm package name'),
       symbol: z.string().describe('named or default export symbol to verify (e.g. "z", "createApp")'),
-      version: z.string().optional().describe('package semver or tag'),
-      subpath: z.string().optional().describe('subpath export if checking deep imports'),
+      version: z.string().optional().describe('package semver or dist-tag'),
+      importPath: z.string().optional().describe('subpath export if checking deep imports (e.g. "./client")'),
+      subpath: z.string().optional().describe('alias for importPath'),
+      kind: z
+        .enum(['any', 'function', 'class', 'type', 'interface', 'const', 'variable', 'enum', 'namespace'])
+        .optional()
+        .describe('optional expected export kind filter'),
     },
     async (args) => {
       const result = await handleVerifySymbol(args);
@@ -126,11 +134,13 @@ export function createGroundworkServer(): McpServer {
   // -------------------------------------------------------------
   server.tool(
     'suggest_symbol',
-    'Find nearest valid export symbol names in an npm package using Levenshtein distance ranking.',
+    'Find nearest valid export symbol names in an npm package using Levenshtein distance ranking with kinds and signatures.',
     {
       package: z.string().describe('npm package name'),
       symbol: z.string().describe('misspelled or alleged symbol name'),
       version: z.string().optional().describe('package semver or tag'),
+      importPath: z.string().optional().describe('subpath export if searching deep imports'),
+      subpath: z.string().optional().describe('alias for importPath'),
       limit: z.number().optional().default(5).describe('maximum number of ranked suggestions'),
     },
     async (args) => {
@@ -146,10 +156,10 @@ export function createGroundworkServer(): McpServer {
   // -------------------------------------------------------------
   server.tool(
     'scan_vulnerabilities',
-    'Scan an npm package version against the OSV advisory database (api.osv.dev) for CVEs and security advisories.',
+    'Scan an npm package version (or latest) against the OSV advisory database (api.osv.dev) for CVEs and security advisories.',
     {
       package: z.string().describe('npm package name'),
-      version: z.string().describe('exact version to scan'),
+      version: z.string().optional().describe('exact version to scan (defaults to latest)'),
       ecosystem: z.literal('npm').optional().default('npm').describe('ecosystem identifier'),
     },
     async (args) => {
@@ -165,11 +175,13 @@ export function createGroundworkServer(): McpServer {
   // -------------------------------------------------------------
   server.tool(
     'verify_installed',
-    'Inspect a package installed in local node_modules with zero network calls and strict Secret Shield protection.',
+    'Inspect a package installed in local node_modules with zero network calls, symlink containment, and strict Secret Shield protection.',
     {
-      projectRoot: z.string().describe('absolute path to the local project root containing node_modules'),
+      projectRoot: z.string().optional().describe('absolute path to the local project root containing node_modules (defaults to cwd)'),
       package: z.string().describe('installed package name to inspect'),
       symbol: z.string().optional().describe('optional export symbol to verify in installed .d.ts files'),
+      importPath: z.string().optional().describe('optional subpath within the package'),
+      subpath: z.string().optional().describe('alias for importPath'),
     },
     async (args) => {
       const result = await handleVerifyInstalled(args);
@@ -180,7 +192,31 @@ export function createGroundworkServer(): McpServer {
   );
 
   // -------------------------------------------------------------
-  // Tool 6: plan_brainstorm
+  // Tool 6: verify_project
+  // -------------------------------------------------------------
+  server.tool(
+    'verify_project',
+    'Run a read-only dependency integrity, typosquatting, and optional batch OSV CVE audit across local package.json dependencies.',
+    {
+      projectRoot: z.string().optional().describe('absolute path to the local project root (defaults to cwd)'),
+      includeDev: z.boolean().optional().default(true).describe('include devDependencies in audit'),
+      checkVulnerabilities: z
+        .boolean()
+        .optional()
+        .default(false)
+        .describe('query api.osv.dev batch endpoint for installed package advisories'),
+      maxPackages: z.number().optional().default(20).describe('maximum declared dependencies to inspect (max 30)'),
+    },
+    async (args) => {
+      const result = await handleVerifyProject(args);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      };
+    }
+  );
+
+  // -------------------------------------------------------------
+  // Tool 7: plan_brainstorm
   // -------------------------------------------------------------
   server.tool(
     'plan_brainstorm',
@@ -205,13 +241,18 @@ export function createGroundworkServer(): McpServer {
   );
 
   // -------------------------------------------------------------
-  // Tool 7: plan_template
+  // Tool 8: plan_template
   // -------------------------------------------------------------
   server.tool(
     'plan_template',
-    'Get structured section metadata, hints, and markdown skeletons for SDD documents (prd, brief, tasks, workflow).',
+    'Get structured section metadata, hints, and markdown skeletons for 9 SDD documents (brief, prd, workflow, tasks, decisions, architecture, test-plan, launch-checklist, brainstorm-canvas).',
     {
-      doc: z.string().optional().describe('template type: "prd" | "brief" | "tasks" | "workflow" | "decisions"'),
+      doc: z
+        .string()
+        .optional()
+        .describe(
+          'template type: "brief" | "prd" | "workflow" | "tasks" | "decisions" | "architecture" | "test-plan" | "launch-checklist" | "brainstorm-canvas"'
+        ),
       type: z.string().optional().describe('template type alias'),
       level: z.enum(['lite', 'full']).optional().default('lite').describe('specification level'),
       language: z.enum(['en', 'id']).optional().default('en').describe('output language (en or id)'),
@@ -226,13 +267,13 @@ export function createGroundworkServer(): McpServer {
   );
 
   // -------------------------------------------------------------
-  // Tool 8: plan_check
+  // Tool 9: plan_check
   // -------------------------------------------------------------
   server.tool(
     'plan_check',
-    'Check a PRD, workflow, or task list for missing sections, vague wording, non-goals, checkboxes, and credentials.',
+    'Check a PRD, workflow, or task list for missing sections, vague wording, non-goals, checkboxes, and leaked credentials.',
     {
-      doc: z.string().optional().describe('document type being checked (prd, workflow, tasks)'),
+      doc: z.string().optional().describe('document type being checked (prd, workflow, tasks, brief, etc.)'),
       type: z.string().optional().describe('document type alias'),
       text: z.string().optional().describe('markdown content of the document'),
       content: z.string().optional().describe('content alias'),
@@ -248,7 +289,7 @@ export function createGroundworkServer(): McpServer {
   );
 
   // -------------------------------------------------------------
-  // Tool 9: plan_next_slice
+  // Tool 10: plan_next_slice
   // -------------------------------------------------------------
   server.tool(
     'plan_next_slice',
@@ -259,6 +300,25 @@ export function createGroundworkServer(): McpServer {
     },
     async (args) => {
       const result = await handlePlanNextSlice(args);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      };
+    }
+  );
+
+  // -------------------------------------------------------------
+  // Tool 11: plan_mode
+  // -------------------------------------------------------------
+  server.tool(
+    'plan_mode',
+    'Route user intent to the synchronized denvora-ai-skills mode (Advisor, Brainstorm, Plan, Workflow, Build, Debug, Review) with tool sequence and Decision Card format.',
+    {
+      request: z.string().describe('user request text to classify'),
+      hasProject: z.boolean().optional().default(false).describe('whether an active project exists in workspace'),
+      language: z.enum(['en', 'id']).optional().default('en').describe('output language (en or id)'),
+    },
+    async (args) => {
+      const result = await handlePlanMode(args);
       return {
         content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
       };

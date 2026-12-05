@@ -1,10 +1,10 @@
 /**
  * plan_brainstorm tool handler.
  * Generates targeted clarifying questions and scope reduction frameworks.
- * Harmonized with docs/TOOLS.md and docs/TEMPLATES.md.
  */
 
 import { createResult, ResultEnvelope } from '../core/result.js';
+import { redactSecrets } from '../core/sanitize.js';
 
 export interface PlanBrainstormInput {
   idea?: string;
@@ -44,7 +44,8 @@ export interface PlanBrainstormData {
 export async function handlePlanBrainstorm(
   input: PlanBrainstormInput
 ): Promise<ResultEnvelope<PlanBrainstormData>> {
-  const ideaText = input.idea || input.context || '';
+  const rawIdea = input.idea || input.context || '';
+  const ideaText = redactSecrets(rawIdea);
   const rawStage = (input.stage || 'explore').toLowerCase();
   const language = input.language || 'en';
   const isId = language === 'id';
@@ -356,10 +357,13 @@ export async function handlePlanBrainstorm(
     evidence: [
       {
         type: 'project-file',
-        ref: 'docs/TEMPLATES.md',
+        ref: 'groundwork/plan-pack',
         detail: `Generated ${blockingQuestions.length} clarifying questions for stage '${normalizedStage}'`,
       },
     ],
-    warnings: [],
+    warnings:
+      ideaText !== rawIdea
+        ? ['Potential secret detected in brainstorm idea/context and redacted.']
+        : [],
   });
 }

@@ -3,6 +3,7 @@ import { handlePlanBrainstorm } from '../../../src/tools/plan-brainstorm.js';
 import { handlePlanTemplate } from '../../../src/tools/plan-template.js';
 import { handlePlanCheck } from '../../../src/tools/plan-check.js';
 import { handlePlanNextSlice } from '../../../src/tools/plan-next-slice.js';
+import { handlePlanMode } from '../../../src/tools/plan-mode.js';
 
 describe('Plan Module Tools', () => {
   describe('plan_brainstorm', () => {
@@ -86,6 +87,25 @@ describe('Plan Module Tools', () => {
 
       expect(res.verdict).toBe('unverifiable');
       expect(res.reason).toBe('invalid_input');
+    });
+
+    it('supports all 9 documented SDD template types', async () => {
+      const docs = [
+        'brief',
+        'prd',
+        'workflow',
+        'tasks',
+        'decisions',
+        'architecture',
+        'test-plan',
+        'launch-checklist',
+        'brainstorm-canvas',
+      ];
+      for (const doc of docs) {
+        const res = await handlePlanTemplate({ doc, level: 'lite', language: 'id' });
+        expect(res.verdict).toBe('verified');
+        expect(res.data.sections.length).toBeGreaterThan(0);
+      }
     });
   });
 
@@ -243,6 +263,26 @@ Non-goals: None.
       expect(res.data.next).toBeNull();
       expect(res.data.blocked.length).toBe(2);
       expect(res.data.warnings.some((w) => w.includes('deadlock') || w.includes('circular'))).toBe(true);
+    });
+  });
+
+  describe('plan_mode (denvora-ai-skills router)', () => {
+    it('routes advisor and review intents with synchronized tool recommendations', async () => {
+      const advisor = await handlePlanMode({
+        request: 'kasih saran ide aplikasi buat freelancer',
+        language: 'id',
+      });
+      expect(advisor.verdict).toBe('verified');
+      expect(advisor.data.mode).toBe('advisor');
+      expect(advisor.data.recommendedTools.some((t) => t.tool === 'plan_brainstorm')).toBe(true);
+
+      const review = await handlePlanMode({
+        request: 'cek security dan siap rilis ga?',
+        hasProject: true,
+        language: 'id',
+      });
+      expect(review.data.mode).toBe('review');
+      expect(review.data.recommendedTools.some((t) => t.tool === 'verify_project')).toBe(true);
     });
   });
 });
