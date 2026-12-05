@@ -5,7 +5,7 @@
 </p>
 
 **Ground your AI before it builds.**  
-*Deterministic verification and spec-driven planning MCP server for AI coding assistants.*
+*100% local (`stdio`) deterministic verification and spec-driven planning MCP server for AI coding assistants.*
 
 [![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -28,7 +28,7 @@ AI coding assistants sound convincing even when they are guessing. They hallucin
 1. **Verify (Facts over Hallucinations):** True static AST analysis on `.d.ts` declaration files, live npm registry metadata, typosquatting alarms, project dependency audits, and OSV CVE scanning. Verdicts are strictly three-state: `verified`, `not_found`, or `unverifiable` — **never a guess**.
 2. **Plan & Skill Alignment (Spec-Driven Development):** Bilingual (Indonesian & English) brainstorming frameworks, all **9 SDD Blueprint templates**, deterministic mode routing (`plan_mode`), plan completeness gates, and atomic slice task scheduling.
 3. **Secret & Privacy Shield:** Zero-execution sandbox for user privacy. Rejects queries or symlinks targeting `.env`, credentials, SSH/AWS/Kube keys, and automatically redacts API keys, JWTs, and DB credentials into `[REDACTED_SECRET]`.
-4. **Zero API Keys & Zero LLM Calls:** Operates 100% deterministically and locally via `stdio`.
+4. **100% Local `stdio` Server (Zero API Keys & Zero LLM Calls):** Runs directly on your own machine as a local child process spawned by your IDE/AI client over `stdio` JSON-RPC 2.0 — **no hosted cloud server, no remote MCP URL, no login, and no external LLM calls**.
 
 ---
 
@@ -90,16 +90,33 @@ See [`SECURITY.md`](SECURITY.md) and the **[Security Wiki](wiki/Security-and-Pri
 
 ---
 
-## 🚀 Quickstart & Installation
+## 🚀 Quickstart & Installation (Local `stdio` MCP)
 
-Groundwork runs locally on your machine over standard `stdio` transport (Node.js `>= 22.0.0`). Choose **Plan A (Global Instant)** or **Plan B (Local Clone)**:
+Denvora Groundwork is a **local MCP server** — it runs directly on your computer via standard `stdio` transport (Node.js `>= 22.0.0`), spawned by your AI client. There is **no hosted remote URL** and **no API key**.
+
+- **100% Offline-Capable Tools:** `groundwork_status`, `verify_installed`, `verify_project` (with `checkVulnerabilities: false`), and all `plan_*` tools work completely offline with zero network requests.
+- **Read-Only Registry/CVE Tools:** `verify_package`, `verify_symbol`, `suggest_symbol`, `scan_vulnerabilities`, and optional `verify_project` CVE scans send read-only HTTPS queries strictly to `registry.npmjs.org` and `api.osv.dev`.
+- **Local Cache:** Registry metadata is cached locally at `~/.denvora/groundwork-cache` (configurable via `CACHE_DIR`; delete this folder anytime to clear cache).
+
+Choose **Plan A (NPX Local Execution)** or **Plan B (Local Git Clone & Build)**:
 
 ### 📦 Choose Your Installation Plan
 
 | Method | Best For | Prerequisites | Command |
 |---|---|---|---|
-| **Plan A: Global Instant** | Quickest setup, zero manual cloning | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*or direct GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Local Clone** | Local MCP collaboration, offline audit, contributions | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+| **Plan A: Instant via NPX** | Quickest local setup without manual git clone | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*or direct GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
+| **Plan B: Local Clone & Build** | Offline use, source inspection, custom builds | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+
+If using **Plan B**, clone and compile `dist/index.js` first:
+
+```bash
+git clone https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp.git
+cd denvora-groundwork-mcp
+npm install
+npm run build
+```
+
+> **Windows path tip:** In JSON configs below, use forward slashes (`C:/path/to/denvora-groundwork-mcp/dist/index.js`) or escaped backslashes (`C:\\path\\to\\denvora-groundwork-mcp\\dist\\index.js`).
 
 ---
 
@@ -185,6 +202,11 @@ Add to `.kiro/settings/mcp.json`:
 }
 ```
 
+### ✅ Verify Connection & How It Flows in Practice
+
+1. Restart or reload MCP servers in your IDE/client, then ask your AI: *"Check `groundwork_status`"* — it should report `version: "0.2.0"`, `toolCount: 12`, and `secretShield: "active"`.
+2. **Typical workflow:** `plan_mode` (route intent) → `plan_brainstorm` / `plan_template` (shape SDD spec) → `plan_check` (validate quality & zero secret leaks) → `verify_package` / `verify_symbol` / `verify_installed` (prove APIs before coding) → `plan_next_slice` (execute one verified task at a time) → `verify_project` (pre-release dependency & CVE check).
+
 ---
 
 ## 🤝 Synergy with `denvora-ai-skills`
@@ -252,7 +274,11 @@ Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kir
 - **Langsung Ngoding Tanpa Rencana:** Kode melebar ke mana-mana tanpa batasan Non-Goals dan tanpa tes jelas.
 - **Risiko Kebocoran Data:** Tidak sengaja membaca `.env`, token, atau kunci privat.
 
-**Denvora Groundwork MCP** menyelesaikan masalah ini dengan **12 alat deterministik** yang berjalan 100% lokal lewat protokol standar `stdio`, **tanpa biaya API key** dan **tanpa panggilan LLM eksternal**.
+**Denvora Groundwork MCP** adalah **MCP server berbentuk lokal** (`stdio`) yang berjalan langsung di komputer Anda sebagai sub-proses milik IDE/AI client — **bukan server cloud/SaaS remote**, tidak butuh akun, **tanpa API key**, dan **tanpa panggilan LLM eksternal**.
+
+- **Alat 100% Offline:** `groundwork_status`, `verify_installed`, `verify_project` (saat `checkVulnerabilities: false`), serta seluruh tool `plan_*` bekerja penuh tanpa koneksi internet.
+- **Alat Cek Online Read-Only:** `verify_package`, `verify_symbol`, `suggest_symbol`, `scan_vulnerabilities`, dan opsi scan CVE di `verify_project` hanya menghubungi `registry.npmjs.org` dan `api.osv.dev` secara read-only lewat HTTPS.
+- **Cache Lokal:** Metadata npm disimpan secara lokal di `~/.denvora/groundwork-cache` (bisa diubah via `CACHE_DIR`, aman dihapus kapan saja untuk membersihkan cache).
 
 ---
 
@@ -277,12 +303,23 @@ Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kir
 
 ---
 
-### 💻 Cara Pemasangan & Konfigurasi (Pilih Plan A atau Plan B)
+### 💻 Cara Pemasangan & Konfigurasi Lokal (Pilih Plan A atau Plan B)
 
 | Metode | Cocok Untuk | Syarat | Cara Pakai |
 |---|---|---|---|
-| **Plan A: Global Instan (NPX)** | Penggunaan langsung tanpa clone repositori | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*atau dari GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Klon Lokal (Development)** | Kolaborasi MCP lokal, modifikasi, audit offline | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+| **Plan A: Instan via NPX** | Menjalankan lokal langsung tanpa clone repositori | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*atau dari GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
+| **Plan B: Klon Lokal & Build** | Penggunaan offline, inspeksi source, modifikasi lokal | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+
+Jika memilih **Plan B (Klon Lokal)**, clone repositori dan jalankan build terlebih dahulu agar berkas `dist/index.js` tersedia:
+
+```bash
+git clone https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp.git
+cd denvora-groundwork-mcp
+npm install
+npm run build
+```
+
+> **Catatan path Windows:** Pada konfigurasi JSON di bawah, gunakan garis miring maju (`C:/path/to/denvora-groundwork-mcp/dist/index.js`) atau backslash ganda (`C:\\path\\to\\denvora-groundwork-mcp\\dist\\index.js`).
 
 #### 1. Antigravity IDE & CLI
 
@@ -363,6 +400,15 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
   }
 }
 ```
+
+#### ✅ Cara Cek Koneksi & Alur Kerja Sehari-hari
+
+1. Setelah menyimpan konfigurasi di atas dan me-reload MCP di IDE, uji dengan meminta AI: *"Cek status koneksi Denvora Groundwork MCP (`groundwork_status`)."* Jika aktif, server akan menjawab `version: "0.2.0"`, `toolCount: 12`, dan `secretShield: "active"`.
+2. **Alur penggunaan praktis:**
+   - **Tentukan mode:** `plan_mode` mengarahkan AI ke mode yang tepat (`advisor`, `brainstorm`, `plan`, `workflow`, `build`, `debug`, `review`).
+   - **Rapikan rencana:** `plan_brainstorm` + `plan_template` menyusun spesifikasi SDD, lalu `plan_check` memastikan rencana bebas kata ambigu dan bebas kebocoran secret.
+   - **Verifikasi sebelum koding:** `verify_package`, `verify_symbol`, `suggest_symbol`, dan `verify_installed` memastikan package serta simbol API benar-benar ada.
+   - **Eksekusi & audit rilis:** `plan_next_slice` mengambil 1 task yang siap dikerjakan, dan `verify_project` / `scan_vulnerabilities` memeriksa kesehatan dependency sebelum rilis.
 
 ---
 
