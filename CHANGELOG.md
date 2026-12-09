@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [0.2.1] - 2026-12-09
+
+### Improved
+- **TDQS Tool Metadata & Disambiguation (`src/server.ts`):** Migrated all 12 tools from deprecated `server.tool()` to `server.registerTool()` with explicit `title`, MCP `ToolAnnotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, accurate `openWorldHint`), clearer when-to-use / when-not-to-use disambiguation, behavioral transparency, and parameter constraints/examples (especially `plan_mode` and `verify_*` tools).
+
+---
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

@@ -26,6 +26,11 @@ describe('Server Initialization and Tool Registration (src/server.ts)', () => {
 
     for (const expected of expectedTools) {
       expect(registeredToolNames).toContain(expected);
+      const toolDef = server._registeredTools[expected];
+      expect(toolDef?.title).toBeTruthy();
+      expect(toolDef?.description).toBeTruthy();
+      expect(toolDef?.annotations?.readOnlyHint).toBe(true);
+      expect(toolDef?.annotations?.destructiveHint).toBe(false);
     }
 
     expect(registeredToolNames.length).toBe(12);

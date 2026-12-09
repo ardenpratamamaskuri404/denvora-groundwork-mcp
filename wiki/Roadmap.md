@@ -13,6 +13,10 @@
 - [x] Plan Module (`plan_brainstorm`, `plan_template`, `plan_check`, `plan_next_slice`)
 - [x] Open-source governance (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`)
 
+### v0.2.1 — TDQS Tool Definition & Metadata Polish
+- [x] Migrate all 12 tools to `McpServer.registerTool()` with `title` and MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`)
+- [x] Improve TDQS disambiguation, behavioral transparency, and parameter semantics across all tools (especially `plan_mode` and `verify_*`)
+
 ### v0.2.0 — Feature Expansion, Security Hardening & Skill Alignment
 - [x] Expand `plan_template` pack to all 9 SDD documents (`brief`, `prd`, `workflow`, `tasks`, `decisions`, `architecture`, `test-plan`, `launch-checklist`, `brainstorm-canvas`) in `en` + `id`
 - [x] Add `verify_project` tool for read-only batch dependency & OSV vulnerability auditing

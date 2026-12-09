@@ -1,10 +1,11 @@
 /**
  * Denvora Groundwork MCP Server.
  * Implements Model Context Protocol over stdio transport.
- * Public contract: groundwork/1 (v0.2.0).
+ * Public contract: groundwork/1 (v0.2.1).
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { createResult } from './core/result.js';
 
@@ -23,11 +24,36 @@ import { handlePlanCheck } from './tools/plan-check.js';
 import { handlePlanNextSlice } from './tools/plan-next-slice.js';
 import { handlePlanMode } from './tools/plan-mode.js';
 
+const READ_ONLY_LOCAL_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
+const READ_ONLY_NETWORK_ANNOTATIONS: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
+};
+
+function toTextResult(payload: unknown) {
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(payload, null, 2),
+      },
+    ],
+  };
+}
+
 export function createGroundworkServer(): McpServer {
   const server = new McpServer(
     {
       name: 'denvora-groundwork',
-      version: '0.2.0',
+      version: '0.2.1',
     },
     {
       instructions:
@@ -38,10 +64,14 @@ export function createGroundworkServer(): McpServer {
   // -------------------------------------------------------------
   // Tool 0: groundwork_status
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'groundwork_status',
-    'Get Denvora Groundwork MCP runtime status, active capabilities, and security boundaries.',
-    {},
+    {
+      title: 'Groundwork Server Status',
+      description:
+        'Check Denvora Groundwork MCP server health, schema version, registered tool inventory, and active Secret Shield boundaries. Use this as a quick diagnostics check; do not call it to verify npm packages or project dependencies (use verify_package or verify_project instead). Offline, read-only, deterministic, no network calls or side effects.',
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
+    },
     async () => {
       const result = createResult({
         tool: 'groundwork_status',
@@ -49,7 +79,7 @@ export function createGroundworkServer(): McpServer {
         confidence: 'high',
         data: {
           server: 'denvora-groundwork',
-          version: '0.2.0',
+          version: '0.2.1',
           schema: 'groundwork/1',
           transport: 'stdio (JSON-RPC 2.0)',
           toolCount: 12,
@@ -69,260 +99,400 @@ export function createGroundworkServer(): McpServer {
           {
             type: 'project-file',
             ref: 'package.json',
-            detail: 'Local stdio execution in strict TypeScript runtime (v0.2.0)',
+            detail: 'Local stdio execution in strict TypeScript runtime (v0.2.1)',
           },
         ],
       });
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(result, null, 2),
-          },
-        ],
-      };
+      return toTextResult(result);
     }
   );
 
   // -------------------------------------------------------------
   // Tool 1: verify_package
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'verify_package',
-    'Verify if an npm package exists, check deprecation, detect typosquatting lookalikes, and check type declarations.',
     {
-      name: z.string().describe('npm package name to verify (e.g. "zod", "@types/node")'),
-      version: z.string().optional().describe('specific semver or tag, defaults to latest'),
-      ecosystem: z.literal('npm').optional().default('npm').describe('ecosystem identifier (currently npm only)'),
+      title: 'Verify npm Package',
+      description:
+        'Verify whether an npm package and optional version exist on the remote npm registry, check deprecation notices, detect typosquatting lookalikes, and inspect TypeScript declaration availability. Use before installing or recommending a package; use verify_installed for local node_modules or verify_symbol to check specific exported APIs. Read-only HTTPS GET to registry.npmjs.org; never executes package code; returns a groundwork/1 verdict.',
+      inputSchema: {
+        name: z
+          .string()
+          .min(1)
+          .describe('Exact npm package name to verify (e.g. "zod", "@types/node"). Path traversals and secret filenames are rejected.'),
+        version: z
+          .string()
+          .optional()
+          .describe('Optional exact semver or dist-tag to verify (e.g. "3.24.1", "latest"). Defaults to "latest".'),
+        ecosystem: z
+          .literal('npm')
+          .optional()
+          .default('npm')
+          .describe('Target package ecosystem. Currently only "npm" is supported; defaults to "npm".'),
+      },
+      annotations: READ_ONLY_NETWORK_ANNOTATIONS,
     },
-    async ({ name, version, ecosystem }) => {
-      const result = await handleVerifyPackage({ name, version, ecosystem });
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async ({ name, version, ecosystem }) => toTextResult(await handleVerifyPackage({ name, version, ecosystem }))
   );
 
   // -------------------------------------------------------------
   // Tool 2: verify_symbol
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'verify_symbol',
-    'Verify if an export symbol exists in an npm package using TypeScript compiler AST analysis on .d.ts files.',
     {
-      package: z.string().describe('npm package name'),
-      symbol: z.string().describe('named or default export symbol to verify (e.g. "z", "createApp")'),
-      version: z.string().optional().describe('package semver or dist-tag'),
-      importPath: z.string().optional().describe('subpath export if checking deep imports (e.g. "./client")'),
-      subpath: z.string().optional().describe('alias for importPath'),
-      kind: z
-        .enum(['any', 'function', 'class', 'type', 'interface', 'const', 'variable', 'enum', 'namespace'])
-        .optional()
-        .describe('optional expected export kind filter'),
+      title: 'Verify Exported Symbol',
+      description:
+        'Verify whether a specific named or default export exists in an npm package using static TypeScript Compiler AST analysis on .d.ts declarations (with @types/* fallback). Use when you know the expected symbol name; if it returns not_found or you are unsure of the spelling, call suggest_symbol instead, or use verify_installed for offline local node_modules. Read-only HTTPS download from registry.npmjs.org into an isolated temp sandbox; never executes code.',
+      inputSchema: {
+        package: z
+          .string()
+          .min(1)
+          .describe('Exact npm package name containing or paired with @types declarations (e.g. "zod", "express").'),
+        symbol: z
+          .string()
+          .min(1)
+          .describe('Exact exported symbol identifier to verify (e.g. "z", "Router", "default").'),
+        version: z
+          .string()
+          .optional()
+          .describe('Optional semver version or dist-tag (e.g. "3.24.1", "latest"). Defaults to "latest".'),
+        importPath: z
+          .string()
+          .optional()
+          .describe('Optional package subpath export to inspect (e.g. "./client", "./server/mcp"). Defaults to "." (root).'),
+        subpath: z
+          .string()
+          .optional()
+          .describe('Optional alias for importPath (e.g. "./client"). Ignored if importPath is provided.'),
+        kind: z
+          .enum(['any', 'function', 'class', 'type', 'interface', 'const', 'variable', 'enum', 'namespace'])
+          .optional()
+          .describe('Optional TypeScript declaration kind constraint (e.g. "function", "interface"). Defaults to "any".'),
+      },
+      annotations: READ_ONLY_NETWORK_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handleVerifySymbol(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handleVerifySymbol(args))
   );
 
   // -------------------------------------------------------------
   // Tool 3: suggest_symbol
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'suggest_symbol',
-    'Find nearest valid export symbol names in an npm package using Levenshtein distance ranking with kinds and signatures.',
     {
-      package: z.string().describe('npm package name'),
-      symbol: z.string().describe('misspelled or alleged symbol name'),
-      version: z.string().optional().describe('package semver or tag'),
-      importPath: z.string().optional().describe('subpath export if searching deep imports'),
-      subpath: z.string().optional().describe('alias for importPath'),
-      limit: z.number().optional().default(5).describe('maximum number of ranked suggestions'),
+      title: 'Suggest Closest Export Symbols',
+      description:
+        'Find the closest real exported symbol names in an npm package using Levenshtein distance and substring ranking, returning each match with its AST kind and signature. Use after verify_symbol returns not_found or when searching for exact export names; do not use for exact boolean verification (use verify_symbol). Read-only static .d.ts AST inspection over registry.npmjs.org; never executes code.',
+      inputSchema: {
+        package: z
+          .string()
+          .min(1)
+          .describe('Exact npm package name to inspect (e.g. "zod", "date-fns").'),
+        symbol: z
+          .string()
+          .min(1)
+          .describe('Suspected, misspelled, or partial symbol name to match against real exports (e.g. "formatDate", "Z").'),
+        version: z
+          .string()
+          .optional()
+          .describe('Optional semver version or dist-tag (e.g. "latest"). Defaults to "latest".'),
+        importPath: z
+          .string()
+          .optional()
+          .describe('Optional package subpath export to search (e.g. "./locale"). Defaults to "." (root).'),
+        subpath: z
+          .string()
+          .optional()
+          .describe('Optional alias for importPath. Ignored if importPath is provided.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .optional()
+          .default(5)
+          .describe('Maximum number of ranked symbol suggestions to return (1–20). Defaults to 5.'),
+      },
+      annotations: READ_ONLY_NETWORK_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handleSuggestSymbol(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handleSuggestSymbol(args))
   );
 
   // -------------------------------------------------------------
   // Tool 4: scan_vulnerabilities
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'scan_vulnerabilities',
-    'Scan an npm package version (or latest) against the OSV advisory database (api.osv.dev) for CVEs and security advisories.',
     {
-      package: z.string().describe('npm package name'),
-      version: z.string().optional().describe('exact version to scan (defaults to latest)'),
-      ecosystem: z.literal('npm').optional().default('npm').describe('ecosystem identifier'),
+      title: 'Scan Package Vulnerabilities',
+      description:
+        'Scan a single npm package version against the OSV advisory database (api.osv.dev) to list known CVEs, GHSA advisories, severity ratings, and fixed versions. Use for deep CVE inspection of one package; use verify_project to audit all dependencies in a local package.json at once. Read-only HTTPS queries to registry.npmjs.org (when resolving latest) and api.osv.dev.',
+      inputSchema: {
+        package: z
+          .string()
+          .min(1)
+          .describe('Exact npm package name to scan (e.g. "lodash", "express").'),
+        version: z
+          .string()
+          .optional()
+          .describe('Optional exact semver version to query (e.g. "4.17.4"). Defaults to resolving "latest" from npm.'),
+        ecosystem: z
+          .literal('npm')
+          .optional()
+          .default('npm')
+          .describe('Target package ecosystem. Currently only "npm" is supported; defaults to "npm".'),
+      },
+      annotations: READ_ONLY_NETWORK_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handleScanVulnerabilities(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handleScanVulnerabilities(args))
   );
 
   // -------------------------------------------------------------
   // Tool 5: verify_installed
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'verify_installed',
-    'Inspect a package installed in local node_modules with zero network calls, symlink containment, and strict Secret Shield protection.',
     {
-      projectRoot: z.string().optional().describe('absolute path to the local project root containing node_modules (defaults to cwd)'),
-      package: z.string().describe('installed package name to inspect'),
-      symbol: z.string().optional().describe('optional export symbol to verify in installed .d.ts files'),
-      importPath: z.string().optional().describe('optional subpath within the package'),
-      subpath: z.string().optional().describe('alias for importPath'),
+      title: 'Verify Locally Installed Package',
+      description:
+        'Inspect a package actually installed in local node_modules, comparing its installed version against package.json declaredRange and package-lock.json lockfileVersion, and optionally verifying an exported symbol in local .d.ts files. Use for offline local workspace checks; use verify_package for remote npm lookups or verify_project for whole-project audits. 100% offline, read-only, enforces symlink containment and Secret Shield file blacklists.',
+      inputSchema: {
+        projectRoot: z
+          .string()
+          .optional()
+          .describe('Absolute path to the local project root containing package.json and node_modules. Defaults to current working directory.'),
+        package: z
+          .string()
+          .min(1)
+          .describe('Exact installed npm package name to inspect (e.g. "zod", "@types/node"). Secret filenames are blocked.'),
+        symbol: z
+          .string()
+          .optional()
+          .describe('Optional export symbol name to verify in local .d.ts declarations (e.g. "z"). Omit to check installation and version only.'),
+        importPath: z
+          .string()
+          .optional()
+          .describe('Optional subpath within the package when verifying a symbol (e.g. "./client"). Defaults to ".".'),
+        subpath: z
+          .string()
+          .optional()
+          .describe('Optional alias for importPath. Ignored if importPath is provided.'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handleVerifyInstalled(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handleVerifyInstalled(args))
   );
 
   // -------------------------------------------------------------
   // Tool 6: verify_project
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'verify_project',
-    'Run a read-only dependency integrity, typosquatting, and optional batch OSV CVE audit across local package.json dependencies.',
     {
-      projectRoot: z.string().optional().describe('absolute path to the local project root (defaults to cwd)'),
-      includeDev: z.boolean().optional().default(true).describe('include devDependencies in audit'),
-      checkVulnerabilities: z
-        .boolean()
-        .optional()
-        .default(false)
-        .describe('query api.osv.dev batch endpoint for installed package advisories'),
-      maxPackages: z.number().optional().default(20).describe('maximum declared dependencies to inspect (max 30)'),
+      title: 'Audit Project Dependencies',
+      description:
+        'Run a read-only batch audit across dependencies declared in local package.json, checking node_modules presence, typosquatting alerts, and optional batch OSV CVE advisories. Use for project-wide health or pre-release reviews; use verify_installed for single-package symbol AST checks or scan_vulnerabilities for full advisory details. Offline unless checkVulnerabilities is true (queries api.osv.dev/v1/querybatch).',
+      inputSchema: {
+        projectRoot: z
+          .string()
+          .optional()
+          .describe('Absolute path to the local project root containing package.json. Defaults to current working directory.'),
+        includeDev: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe('Whether to include devDependencies alongside dependencies. Defaults to true.'),
+        checkVulnerabilities: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('When true, queries api.osv.dev/v1/querybatch for installed package versions; when false, runs 100% offline. Defaults to false.'),
+        maxPackages: z
+          .number()
+          .int()
+          .min(1)
+          .max(30)
+          .optional()
+          .default(20)
+          .describe('Maximum number of declared dependencies to audit in one call (1–30). Defaults to 20.'),
+      },
+      annotations: READ_ONLY_NETWORK_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handleVerifyProject(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handleVerifyProject(args))
   );
 
   // -------------------------------------------------------------
   // Tool 7: plan_brainstorm
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'plan_brainstorm',
-    'Generate at most 3 targeted clarifying questions and scope reduction frameworks for shaping ideas into plans.',
     {
-      idea: z.string().optional().describe('the user concept or idea in their words'),
-      context: z.string().optional().describe('context or idea string'),
-      stage: z
-        .enum(['explore', 'shape', 'scope', 'validate', 'idea', 'tech', 'tasks'])
-        .optional()
-        .default('explore')
-        .describe('planning stage'),
-      known: z.record(z.string(), z.any()).optional().describe('already-known answers to avoid duplicate questions'),
-      language: z.enum(['en', 'id']).optional().default('en').describe('output language (en or id)'),
+      title: 'Brainstorm Clarifying Questions',
+      description:
+        'Generate at most 3 targeted clarifying questions (skipping already-known answers) and scope-trimming frameworks (MoSCoW, Smallest Lovable v1) to turn a rough idea into a concrete spec. Use early before writing a PRD; use plan_template once requirements are clear to generate document skeletons. 100% offline, read-only, deterministic, bilingual (en/id).',
+      inputSchema: {
+        idea: z
+          .string()
+          .optional()
+          .describe('Short description of the product idea or feature request (e.g. "CLI expense tracker"). Provide idea or context.'),
+        context: z
+          .string()
+          .optional()
+          .describe('Optional additional background or alias for idea when idea is omitted.'),
+        stage: z
+          .enum(['explore', 'shape', 'scope', 'validate', 'idea', 'tech', 'tasks'])
+          .optional()
+          .default('explore')
+          .describe('Current planning stage guiding question focus. Defaults to "explore".'),
+        known: z
+          .record(z.string(), z.any())
+          .optional()
+          .describe('Key-value map of facts already answered by the user (e.g. { "targetUser": "freelancers" }) to avoid duplicate questions.'),
+        language: z
+          .enum(['en', 'id'])
+          .optional()
+          .default('en')
+          .describe('Output language for questions and frameworks ("en" for English, "id" for Indonesian). Defaults to "en".'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handlePlanBrainstorm(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handlePlanBrainstorm(args))
   );
 
   // -------------------------------------------------------------
   // Tool 8: plan_template
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'plan_template',
-    'Get structured section metadata, hints, and markdown skeletons for 9 SDD documents (brief, prd, workflow, tasks, decisions, architecture, test-plan, launch-checklist, brainstorm-canvas).',
     {
-      doc: z
-        .string()
-        .optional()
-        .describe(
-          'template type: "brief" | "prd" | "workflow" | "tasks" | "decisions" | "architecture" | "test-plan" | "launch-checklist" | "brainstorm-canvas"'
-        ),
-      type: z.string().optional().describe('template type alias'),
-      level: z.enum(['lite', 'full']).optional().default('lite').describe('specification level'),
-      language: z.enum(['en', 'id']).optional().default('en').describe('output language (en or id)'),
-      projectName: z.string().optional().describe('name of the project or feature'),
+      title: 'Generate SDD Document Template',
+      description:
+        'Generate structured section metadata, writing hints, and a ready-to-fill Markdown skeleton for 9 Spec-Driven Development document types (brief, prd, workflow, tasks, decisions, architecture, test-plan, launch-checklist, brainstorm-canvas). Use when drafting a new spec; use plan_check to validate an existing draft. 100% offline, read-only, deterministic, bilingual (en/id).',
+      inputSchema: {
+        doc: z
+          .string()
+          .optional()
+          .describe('Document type: "brief" | "prd" | "workflow" | "tasks" | "decisions" | "architecture" | "test-plan" | "launch-checklist" | "brainstorm-canvas". Defaults to "prd".'),
+        type: z
+          .string()
+          .optional()
+          .describe('Optional alias for doc when doc is omitted.'),
+        level: z
+          .enum(['lite', 'full'])
+          .optional()
+          .default('lite')
+          .describe('Template depth: "lite" for small MVPs/slices or "full" for comprehensive specs. Defaults to "lite".'),
+        language: z
+          .enum(['en', 'id'])
+          .optional()
+          .default('en')
+          .describe('Output language ("en" for English, "id" for Indonesian). Defaults to "en".'),
+        projectName: z
+          .string()
+          .optional()
+          .describe('Optional project or feature title inserted into the generated Markdown header.'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handlePlanTemplate(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handlePlanTemplate(args))
   );
 
   // -------------------------------------------------------------
   // Tool 9: plan_check
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'plan_check',
-    'Check a PRD, workflow, or task list for missing sections, vague wording, non-goals, checkboxes, and leaked credentials.',
     {
-      doc: z.string().optional().describe('document type being checked (prd, workflow, tasks, brief, etc.)'),
-      type: z.string().optional().describe('document type alias'),
-      text: z.string().optional().describe('markdown content of the document'),
-      content: z.string().optional().describe('content alias'),
-      context: z.record(z.string(), z.any()).optional().describe('cross-check context e.g. { tasksText: "..." }'),
-      language: z.enum(['en', 'id']).optional().default('en').describe('output language'),
+      title: 'Validate Plan Quality & Secret Leaks',
+      description:
+        'Audit a Markdown PRD, workflow, or task list for missing required sections, vague unmeasured wording (e.g. "fast", "easy"), missing non-goals, missing checkboxes, and accidentally pasted API keys or credentials. Use before writing implementation code; use plan_template to create a skeleton or plan_next_slice to pick the next task. 100% offline, read-only, deterministic, redacts detected secrets.',
+      inputSchema: {
+        doc: z
+          .string()
+          .optional()
+          .describe('Document type being audited (e.g. "prd", "workflow", "tasks", "brief", "architecture"). Defaults to "prd".'),
+        type: z
+          .string()
+          .optional()
+          .describe('Optional alias for doc when doc is omitted.'),
+        text: z
+          .string()
+          .optional()
+          .describe('Full Markdown content of the plan document to inspect. Provide text or content.'),
+        content: z
+          .string()
+          .optional()
+          .describe('Optional alias for text when text is omitted.'),
+        context: z
+          .record(z.string(), z.any())
+          .optional()
+          .describe('Optional cross-check context object (e.g. { "tasksText": "..." }) to detect PRD scope missing from tasks.'),
+        language: z
+          .enum(['en', 'id'])
+          .optional()
+          .default('en')
+          .describe('Output language for issue explanations and fixes ("en" or "id"). Defaults to "en".'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handlePlanCheck(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handlePlanCheck(args))
   );
 
   // -------------------------------------------------------------
   // Tool 10: plan_next_slice
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'plan_next_slice',
-    'Parse task lists with dependencies ([after: T1]) and verify steps ([verify: ...]), returning the next unblocked task.',
     {
-      tasksText: z.string().describe('markdown task list with checkboxes (- [ ] / - [x])'),
-      focus: z.string().optional().describe('optional tag/module filter (e.g. "core", "verify")'),
+      title: 'Select Next Unblocked Task Slice',
+      description:
+        'Parse a Markdown checklist containing task IDs, dependencies ([after: T1]), and verification commands ([verify: npm test]), detect dependency cycles or deadlocks, and return the next unblocked task slice. Use during implementation after tasks are defined; use plan_check to validate plan quality first. 100% offline, read-only, deterministic.',
+      inputSchema: {
+        tasksText: z
+          .string()
+          .min(1)
+          .describe('Markdown task list with checkboxes (- [ ] / - [x]), optional [after: ID] dependencies, and [verify: command] tags.'),
+        focus: z
+          .string()
+          .optional()
+          .describe('Optional keyword or module filter (e.g. "core", "auth") to prioritize matching unblocked tasks.'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handlePlanNextSlice(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handlePlanNextSlice(args))
   );
 
   // -------------------------------------------------------------
   // Tool 11: plan_mode
   // -------------------------------------------------------------
-  server.tool(
+  server.registerTool(
     'plan_mode',
-    'Route user intent to the synchronized denvora-ai-skills mode (Advisor, Brainstorm, Plan, Workflow, Build, Debug, Review) with tool sequence and Decision Card format.',
     {
-      request: z.string().describe('user request text to classify'),
-      hasProject: z.boolean().optional().default(false).describe('whether an active project exists in workspace'),
-      language: z.enum(['en', 'id']).optional().default('en').describe('output language (en or id)'),
+      title: 'Classify Request & Route Workflow Mode',
+      description:
+        'Classify a user request into one of 7 deterministic workflow modes (advisor, brainstorm, plan, workflow, build, debug, review) and return the recommended Groundwork tool sequence, Decision Card template, and Secret Shield guardrails. Call this first when starting an open-ended request to pick the right workflow; do not call it to validate a Markdown file (use plan_check) or inspect packages (use verify_package). 100% offline, read-only, deterministic, redacts secrets in request input.',
+      inputSchema: {
+        request: z
+          .string()
+          .min(1)
+          .describe('Raw user prompt or task description to classify (e.g. "Build a PRD for an invoicing CLI" or "Fix import error in zod"). Secrets are auto-redacted.'),
+        hasProject: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Set true if an existing codebase/project is already present in the workspace (routes ambiguous build requests to "build" instead of "plan"). Defaults to false.'),
+        language: z
+          .enum(['en', 'id'])
+          .optional()
+          .default('en')
+          .describe('Output language for mode banners, guardrails, and Decision Card template ("en" or "id"). Defaults to "en".'),
+      },
+      annotations: READ_ONLY_LOCAL_ANNOTATIONS,
     },
-    async (args) => {
-      const result = await handlePlanMode(args);
-      return {
-        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      };
-    }
+    async (args) => toTextResult(await handlePlanMode(args))
   );
 
   return server;
