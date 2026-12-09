@@ -7,11 +7,12 @@
 **Ground your AI before it builds.**  
 *100% local (`stdio`) deterministic verification and spec-driven planning MCP server for AI coding assistants.*
 
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.1-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-stdio%20(JSON--RPC%202.0)-purple.svg)](https://modelcontextprotocol.io/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7.3%20(Strict)-3178C6.svg)](tsconfig.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3%20(Strict)-3178C6.svg)](tsconfig.json)
 [![Security Shield](https://img.shields.io/badge/Secret%20Shield-Active-success.svg)](SECURITY.md)
+[![Glama MCP Server](https://glama.ai/mcp/servers/ardenpratamamaskuri404/denvora-groundwork-mcp/badges/score.svg)](https://glama.ai/mcp/servers/ardenpratamamaskuri404/denvora-groundwork-mcp)
 
 **[Wiki](wiki/Home.md)** · **[Tools Reference](wiki/Tools-Reference.md)** · **[Skill Integration](wiki/Skill-Integration-Guide.md)** · **[Security Model](SECURITY.md)** · **[Changelog](CHANGELOG.md)**
 
