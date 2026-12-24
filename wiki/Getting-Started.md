@@ -77,4 +77,4 @@ Ask your AI assistant:
 
 > *"Check Denvora Groundwork MCP status with `groundwork_status`."*
 
-Expected response: `schema: "groundwork/1"`, `version: "0.2.0"`, `verdict: "verified"`, `toolCount: 12`, and `secretShield: "active"`.
+Expected response: `schema: "groundwork/1"`, `version: "0.2.2"`, `verdict: "verified"`, `toolCount: 12`, and `secretShield: "active"`.

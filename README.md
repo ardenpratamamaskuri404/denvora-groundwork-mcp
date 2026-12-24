@@ -7,7 +7,7 @@
 **Ground your AI before it builds.**  
 *100% local (`stdio`) deterministic verification and spec-driven planning MCP server for AI coding assistants.*
 
-[![Version](https://img.shields.io/badge/version-0.2.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.2-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-stdio%20(JSON--RPC%202.0)-purple.svg)](https://modelcontextprotocol.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3%20(Strict)-3178C6.svg)](tsconfig.json)
@@ -205,7 +205,7 @@ Add to `.kiro/settings/mcp.json`:
 
 ### ✅ Verify Connection & How It Flows in Practice
 
-1. Restart or reload MCP servers in your IDE/client, then ask your AI: *"Check `groundwork_status`"* — it should report `version: "0.2.0"`, `toolCount: 12`, and `secretShield: "active"`.
+1. Restart or reload MCP servers in your IDE/client, then ask your AI: *"Check `groundwork_status`"* — it should report `version: "0.2.2"`, `toolCount: 12`, and `secretShield: "active"`.
 2. **Typical workflow:** `plan_mode` (route intent) → `plan_brainstorm` / `plan_template` (shape SDD spec) → `plan_check` (validate quality & zero secret leaks) → `verify_package` / `verify_symbol` / `verify_installed` (prove APIs before coding) → `plan_next_slice` (execute one verified task at a time) → `verify_project` (pre-release dependency & CVE check).
 
 ---
@@ -264,7 +264,7 @@ npm pack --dry-run
 
 ## Panduan Penggunaan & Instalasi (Bahasa Indonesia)
 
-Selamat datang di **Denvora Groundwork MCP (`v0.2.0`)**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran package dan kode secara deterministik serta menyusun rencana spesifikasi teknis (**Spec-Driven Development**) sebelum AI mulai menulis kode.
+Selamat datang di **Denvora Groundwork MCP (`v0.2.2`)**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran package dan kode secara deterministik serta menyusun rencana spesifikasi teknis (**Spec-Driven Development**) sebelum AI mulai menulis kode.
 
 ### ❓ Mengapa AI Coding Membutuhkan Denvora Groundwork?
 
@@ -283,7 +283,7 @@ Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kir
 
 ---
 
-### 🌟 Fitur Utama Denvora Groundwork (`v0.2.0`)
+### 🌟 Fitur Utama Denvora Groundwork (`v0.2.2`)
 
 1. **Modul Verifikasi (6 Tools):**
    - **AST Declaration Analysis (`verify_symbol`):** Mengekstrak file `.d.ts` (termasuk `subpath` & fallback `@types/*`) dan memverifikasi export secara statis lewat TypeScript Compiler API (`verified`, `not_found`, atau `unverifiable`).
@@ -404,7 +404,7 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
 
 #### ✅ Cara Cek Koneksi & Alur Kerja Sehari-hari
 
-1. Setelah menyimpan konfigurasi di atas dan me-reload MCP di IDE, uji dengan meminta AI: *"Cek status koneksi Denvora Groundwork MCP (`groundwork_status`)."* Jika aktif, server akan menjawab `version: "0.2.0"`, `toolCount: 12`, dan `secretShield: "active"`.
+1. Setelah menyimpan konfigurasi di atas dan me-reload MCP di IDE, uji dengan meminta AI: *"Cek status koneksi Denvora Groundwork MCP (`groundwork_status`)."* Jika aktif, server akan menjawab `version: "0.2.2"`, `toolCount: 12`, dan `secretShield: "active"`.
 2. **Alur penggunaan praktis:**
    - **Tentukan mode:** `plan_mode` mengarahkan AI ke mode yang tepat (`advisor`, `brainstorm`, `plan`, `workflow`, `build`, `debug`, `review`).
    - **Rapikan rencana:** `plan_brainstorm` + `plan_template` menyusun spesifikasi SDD, lalu `plan_check` memastikan rencana bebas kata ambigu dan bebas kebocoran secret.
@@ -417,7 +417,7 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
 
 | Nama Alat | Fungsi Singkat | Contoh Instruksi ke AI |
 |---|---|---|
-| `groundwork_status` | Memeriksa status kesehatan server (`v0.2.0`) dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
+| `groundwork_status` | Memeriksa status kesehatan server (`v0.2.2`) dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
 | `verify_package` | Memeriksa eksistensi package npm, deprecation, lookalike, dan tipe TS. | *"Periksa apakah package `lucide-react` aman dan punya tipe bawaan."* |
 | `verify_symbol` | Memverifikasi method/class/type di `.d.ts` (mendukung `subpath` & `@types/*`). | *"Verifikasi apakah `zod` meng-export `z` sebelum dipakai."* |
 | `suggest_symbol` | Memberikan saran export terdekat lengkap dengan `kind` dan signature-nya. | *"Carikan nama fungsi format tanggal yang benar di `date-fns`."* |

@@ -10,7 +10,7 @@ All **12 tools** conform to the `groundwork/1` result envelope with three strict
 ## 1. Status Tool
 
 ### `groundwork_status`
-Reports server version (`0.2.0`), tool count (`12`), transport health, and active Secret Shield invariants.
+Reports server version (`0.2.2`), tool count (`12`), transport health, and active Secret Shield invariants.
 
 ---
 

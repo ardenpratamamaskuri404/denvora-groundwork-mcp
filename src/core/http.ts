@@ -162,7 +162,7 @@ export async function safeFetch(
     if (!headers.has('User-Agent')) {
       headers.set(
         'User-Agent',
-        'denvora-groundwork/0.2.0 (+https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp)'
+        'denvora-groundwork/0.2.2 (+https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp)'
       );
     }
 

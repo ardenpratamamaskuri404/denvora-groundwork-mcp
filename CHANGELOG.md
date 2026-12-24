@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [0.2.2] - 2026-12-24
+
+### Fixed & Improved
+- **Documentation & Version Alignment:** Synchronized all version references across `README.md`, `wiki/`, `src/server.ts`, and `src/core/http.ts` (`User-Agent`) to `0.2.2`.
+- **Full 12-Tool Contract Parity:** Updated internal `docs/TOOLS.md` and public `wiki/` references to consistently cover `groundwork_status`, `verify_project`, `plan_mode`, and all current parameter enums.
+
+---
+
 ## [0.2.1] - 2026-12-09
 
 ### Improved

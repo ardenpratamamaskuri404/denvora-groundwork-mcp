@@ -1,6 +1,6 @@
 {
   "name": "denvora-groundwork",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Deterministic npm/TypeScript verification and spec-driven planning MCP server for AI coding assistants",
   "type": "module",
   "main": "dist/index.js",

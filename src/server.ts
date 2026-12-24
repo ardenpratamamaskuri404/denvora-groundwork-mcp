@@ -1,7 +1,7 @@
 /**
  * Denvora Groundwork MCP Server.
  * Implements Model Context Protocol over stdio transport.
- * Public contract: groundwork/1 (v0.2.1).
+ * Public contract: groundwork/1 (v0.2.2).
  */
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -53,7 +53,7 @@ export function createGroundworkServer(): McpServer {
   const server = new McpServer(
     {
       name: 'denvora-groundwork',
-      version: '0.2.1',
+      version: '0.2.2',
     },
     {
       instructions:
@@ -79,7 +79,7 @@ export function createGroundworkServer(): McpServer {
         confidence: 'high',
         data: {
           server: 'denvora-groundwork',
-          version: '0.2.1',
+          version: '0.2.2',
           schema: 'groundwork/1',
           transport: 'stdio (JSON-RPC 2.0)',
           toolCount: 12,
@@ -99,7 +99,7 @@ export function createGroundworkServer(): McpServer {
           {
             type: 'project-file',
             ref: 'package.json',
-            detail: 'Local stdio execution in strict TypeScript runtime (v0.2.1)',
+            detail: 'Local stdio execution in strict TypeScript runtime (v0.2.2)',
           },
         ],
       });

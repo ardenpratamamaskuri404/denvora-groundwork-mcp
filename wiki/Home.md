@@ -2,7 +2,7 @@
 
 **Ground your AI before it builds.**
 
-Welcome to the official **Denvora Groundwork MCP** Wiki (`v0.2.0`).  
+Welcome to the official **Denvora Groundwork MCP** Wiki (`v0.2.2`).  
 Denvora Groundwork is a deterministic, zero-LLM, privacy-first [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server built to eliminate AI package/API hallucinations and guide structured **Spec-Driven Development (SDD)** alongside [`denvora-ai-skills`](https://github.com/ardenpratamamaskuri404/denvora-ai-skills).
 
 ---

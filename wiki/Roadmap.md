@@ -13,6 +13,10 @@
 - [x] Plan Module (`plan_brainstorm`, `plan_template`, `plan_check`, `plan_next_slice`)
 - [x] Open-source governance (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`)
 
+### v0.2.2 — Documentation Audit & Release Alignment
+- [x] Synchronize `README.md`, `wiki/`, `docs/TOOLS.md`, and HTTP `User-Agent` to `v0.2.2`
+- [x] Document all 12 `groundwork/1` tools (`groundwork_status`, `verify_project`, `plan_mode`, and updated parameter enums) consistently across docs
+
 ### v0.2.1 — TDQS Tool Definition & Metadata Polish
 - [x] Migrate all 12 tools to `McpServer.registerTool()` with `title` and MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`)
 - [x] Improve TDQS disambiguation, behavioral transparency, and parameter semantics across all tools (especially `plan_mode` and `verify_*`)

@@ -37,8 +37,8 @@ npm pack --dry-run
 2. Merge release branch into `main` via Pull Request after GitHub Actions CI passes on both `ubuntu-latest` and `windows-latest`.
 3. Create & push an annotated git tag:
    ```bash
-   git tag -a v0.2.0 -m "Release v0.2.0"
-   git push origin v0.2.0
+   git tag -a v0.2.2 -m "Release v0.2.2"
+   git push origin v0.2.2
    ```
 4. Publish to npm (when publishing to the npm registry):
    ```bash
@@ -54,5 +54,5 @@ GitHub Wiki pages can be maintained under `wiki/` in this repo and synced to Git
 ```bash
 git clone https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp.wiki.git ../denvora-wiki
 cp wiki/*.md ../denvora-wiki/
-cd ../denvora-wiki && git add . && git commit -m "docs(wiki): sync wiki v0.2.0" && git push
+cd ../denvora-wiki && git add . && git commit -m "docs(wiki): sync wiki v0.2.2" && git push
 ```
