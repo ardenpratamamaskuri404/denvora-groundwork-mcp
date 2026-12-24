@@ -6,7 +6,7 @@
 denvora-groundwork-mcp/
 ├── src/
 │   ├── index.ts                  # Stdio MCP CLI entrypoint (#!/usr/bin/env node)
-│   ├── server.ts                 # McpServer registry (12 tools, Zod schemas)
+│   ├── server.ts                 # McpServer.registerTool() registry (12 tools, title, ToolAnnotations, Zod)
 │   ├── core/
 │   │   ├── limits.ts             # Allowlists, size caps, Secret Blacklist, pkg name validation
 │   │   ├── sanitize.ts           # Secret redaction, bidi/zero-width strip, signature cleanup
@@ -25,7 +25,7 @@ denvora-groundwork-mcp/
 │   └── popular-packages.json     # Curated package list bundled with npm package
 ├── test/                         # Vitest unit, security & tool tests
 ├── wiki/                         # GitHub Wiki documentation pages
-└── .github/                      # CI matrix (Ubuntu + Windows) & issue/PR templates
+└── .github/                      # CI (Ubuntu + Windows), Dependabot, GitHub Packages publish workflow, templates
 ```
 
 ## Design Invariants

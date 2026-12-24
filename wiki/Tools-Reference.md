@@ -1,6 +1,6 @@
 # Tools Reference (`groundwork/1`)
 
-All **12 tools** conform to the `groundwork/1` result envelope with three strict verdicts:
+All **12 tools** are registered via `McpServer.registerTool()` with explicit `title`, MCP `ToolAnnotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, accurate `openWorldHint`), and conform to the `groundwork/1` result envelope with three strict verdicts:
 - `verified` — confirmed with concrete evidence (`evidence[]`).
 - `not_found` — exhaustive check proved the package/symbol does not exist.
 - `unverifiable` — cannot be proven deterministically (always includes a `reason` code).
@@ -10,7 +10,7 @@ All **12 tools** conform to the `groundwork/1` result envelope with three strict
 ## 1. Status Tool
 
 ### `groundwork_status`
-Reports server version (`0.2.2`), tool count (`12`), transport health, and active Secret Shield invariants.
+Reports server version (`0.2.3`), tool count (`12`), transport health, and active Secret Shield invariants (`openWorldHint: false`).
 
 ---
 

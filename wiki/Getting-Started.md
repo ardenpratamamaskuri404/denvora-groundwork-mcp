@@ -6,29 +6,16 @@ Denvora Groundwork runs locally over `stdio` JSON-RPC 2.0 using Node.js (`>= 22.
 
 ## Choose Your Installation Plan
 
-### Plan A — Global / Instant (Recommended)
+### Plan A — GitHub Packages (`@ardenpratamamaskuri404/denvora-groundwork`)
 
-Once published to npm, any MCP client can invoke Groundwork directly via `npx`:
-
-```json
-{
-  "mcpServers": {
-    "denvora-groundwork": {
-      "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
-    }
-  }
-}
-```
-
-Or run directly from GitHub without waiting for npm cache propagation:
+Published automatically on every GitHub Release via `.github/workflows/publish-github-package.yml` (`npmjs.org` release is targeted for `v1.0.0`). Configure your `~/.npmrc` with `@ardenpratamamaskuri404:registry=https://npm.pkg.github.com` and a GitHub token with `read:packages`, then run:
 
 ```json
 {
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "github:ardenpratamamaskuri404/denvora-groundwork-mcp"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -65,8 +52,8 @@ Point your MCP client directly to `dist/index.js`:
 - **Claude Desktop:**
   - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
   - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Claude Code CLI:** `claude mcp add denvora-groundwork -- npx -y denvora-groundwork`
-- **Cursor:** Settings → Features → MCP → Add New MCP Server (`command`: `npx -y denvora-groundwork`)
+- **Claude Code CLI:** `claude mcp add denvora-groundwork -- node /absolute/path/to/denvora-groundwork-mcp/dist/index.js`
+- **Cursor:** Settings → Features → MCP → Add New MCP Server (`command`: `node /absolute/path/to/denvora-groundwork-mcp/dist/index.js` or `npx -y @ardenpratamamaskuri404/denvora-groundwork`)
 - **Kiro IDE:** `.kiro/settings/mcp.json`
 
 ---
@@ -77,4 +64,4 @@ Ask your AI assistant:
 
 > *"Check Denvora Groundwork MCP status with `groundwork_status`."*
 
-Expected response: `schema: "groundwork/1"`, `version: "0.2.2"`, `verdict: "verified"`, `toolCount: 12`, and `secretShield: "active"`.
+Expected response: `schema: "groundwork/1"`, `version: "0.2.3"`, `verdict: "verified"`, `toolCount: 12`, and `secretShield: "active"`.

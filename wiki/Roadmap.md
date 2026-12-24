@@ -13,6 +13,10 @@
 - [x] Plan Module (`plan_brainstorm`, `plan_template`, `plan_check`, `plan_next_slice`)
 - [x] Open-source governance (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`)
 
+### v0.2.3 — Dependency Patch, Zero-Vulnerability Lockfile & Full Docs/Wiki Refresh
+- [x] Merge Dependabot updates (`tar` `8.1.9`, `@types/node` `26.6.12`) and patch `hono` via `npm audit fix` (`0 vulnerabilities`)
+- [x] Update `README.md`, `SECURITY.md`, and all `wiki/` pages with accurate GitHub Packages (`@ardenpratamamaskuri404/denvora-groundwork`) install instructions, `ToolAnnotations` metadata, Glama `A` badge note, and hardened sandbox documentation
+
 ### v0.2.2 — Documentation Audit & Release Alignment
 - [x] Synchronize `README.md`, `wiki/`, `docs/TOOLS.md`, and HTTP `User-Agent` to `v0.2.2`
 - [x] Document all 12 `groundwork/1` tools (`groundwork_status`, `verify_project`, `plan_mode`, and updated parameter enums) consistently across docs

@@ -17,11 +17,11 @@ Denvora Groundwork is built with a zero-trust, deterministic, zero-execution sec
    - **Expanded Auto-Redaction:** Credentials and tokens (OpenAI/Anthropic/Stripe `sk-`/`pk-`, GitHub `ghp_`/`github_pat_`, AWS `AKIA...`, Google/Gemini `AIza...`, npm `npm_...`, Slack `xox...`, JWTs, Bearer/Basic headers, URI database passwords `postgres://user:pass@`, and private key blocks) are automatically masked as `[REDACTED_SECRET]`. Local home paths are masked via `redactLocalPaths`.
    - **No Environment Dumps:** The server never exports or dumps `process.env`.
 3. **Zero Code Execution (Malware Prevention):** Static analysis only via the TypeScript Compiler API. Groundwork never executes `npm install`, lifecycle scripts (`preinstall`/`postinstall`), `eval()`, or dynamic `import()`/`require()` of downloaded code.
-4. **Hardened Network Allowlist:** Outbound HTTPS requests are restricted strictly to `registry.npmjs.org` and `api.osv.dev` on standard ports with no embedded URL credentials, at most 3 allowlisted redirects, 8-second timeouts, and streaming byte caps (`readBodyBufferWithLimit`).
+4. **Hardened Network Allowlist:** Outbound HTTPS requests are restricted strictly to `registry.npmjs.org` and `api.osv.dev` on standard ports with no embedded URL credentials, at most 3 allowlisted redirects (canceling previous redirect response bodies), 8-second timeouts covering both headers and streaming reads, and streaming byte caps (`readBodyBufferWithLimit`).
 5. **Hardened Tarball & Symlink Sandboxes:**
-   - Tarballs are checksum-verified (`sha512`/`sha1`) before unpacking.
+   - Tarballs are checksum-verified (`sha512`/`sha384`/`sha256`/`sha1` SRI or hex `sha1`) using `crypto.timingSafeEqual`, failing closed on any unrecognized non-empty hash format before unpacking.
    - Zip-slip paths (null bytes, backslashes, drive prefixes, `..`, escapes) and non-File/Directory tar entries (symlinks, hardlinks, FIFOs, devices) are blocked; only `package.json` and `*.d.{ts,mts,cts}` files are extracted, with guaranteed cleanup in `finally` blocks (including `@types/*` fallbacks).
-   - Local reads in `verify_installed` and `verify_project` resolve canonical paths (`fs.realpathSync`) and reject symlinks escaping `projectRoot`.
+   - Local reads in `verify_installed` and `verify_project` resolve canonical paths (`fs.realpathSync`) before reading JSON/declarations and enforce `isPathWithinRoot()` to prevent prefix bypasses and symlinks escaping `projectRoot`.
 
 ## Reporting a Vulnerability
 

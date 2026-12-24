@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [0.2.3] - 2026-12-24
+
+### Security & Dependencies
+- Merged Dependabot updates: `tar` `8.1.6` → `8.1.9` (#9) and `@types/node` `26.6.11` → `26.6.12` (#10).
+- Ran `npm audit fix` to patch transitive `hono` advisory (`GHSA-fchq-xxfc-3c5m`), restoring `npm audit` to **0 vulnerabilities**.
+
+### Documentation & Wiki
+- Updated `README.md` (EN/ID) and `wiki/Getting-Started.md` to accurately document **GitHub Packages** (`@ardenpratamamaskuri404/denvora-groundwork`) and local clone setup (noting `npmjs.org` is planned for `v1.0.0`).
+- Updated `README.md`, `wiki/Home.md`, `wiki/Tools-Reference.md`, `wiki/Architecture-and-SDD.md`, `wiki/Security-and-Privacy-Shield.md`, `wiki/Maintenance-and-Release.md`, `wiki/Roadmap.md`, and `SECURITY.md` with `McpServer.registerTool()` / `ToolAnnotations` details, Glama tool-definition rating (`A`), automated GitHub Packages workflow, and hardened tarball/HTTP/symlink guarantees.
+- Updated `src/server.ts`, `src/core/http.ts` (`User-Agent`), and `scratch/test_mcp_client.mjs` to `0.2.3`.
+
+---
+
 ## [0.2.2] - 2026-12-24
 
 ### Fixed & Improved

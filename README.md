@@ -7,14 +7,14 @@
 **Ground your AI before it builds.**  
 *100% local (`stdio`) deterministic verification and spec-driven planning MCP server for AI coding assistants.*
 
-[![Version](https://img.shields.io/badge/version-0.2.2-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.3-blue.svg)](https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/releases/tag/v0.2.3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-stdio%20(JSON--RPC%202.0)-purple.svg)](https://modelcontextprotocol.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3%20(Strict)-3178C6.svg)](tsconfig.json)
 [![Security Shield](https://img.shields.io/badge/Secret%20Shield-Active-success.svg)](SECURITY.md)
 [![Glama MCP Server](https://glama.ai/mcp/servers/ardenpratamamaskuri404/denvora-groundwork-mcp/badges/score.svg)](https://glama.ai/mcp/servers/ardenpratamamaskuri404/denvora-groundwork-mcp)
 
-**[Wiki](wiki/Home.md)** · **[Tools Reference](wiki/Tools-Reference.md)** · **[Skill Integration](wiki/Skill-Integration-Guide.md)** · **[Security Model](SECURITY.md)** · **[Changelog](CHANGELOG.md)**
+**[Releases](https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/releases)** · **[Packages](https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/packages)** · **[Wiki](wiki/Home.md)** · **[Tools Reference](wiki/Tools-Reference.md)** · **[Skill Integration](wiki/Skill-Integration-Guide.md)** · **[Security Model](SECURITY.md)** · **[Changelog](CHANGELOG.md)**
 
 </div>
 
@@ -43,7 +43,7 @@ AI coding assistants sound convincing even when they are guessing. They hallucin
 
 ## 🛠️ The 12 Public Tools
 
-All tools conform to the stable public schema `groundwork/1`. See the complete reference in the **[Tools Wiki](wiki/Tools-Reference.md)**.
+All 12 tools are registered via `McpServer.registerTool()` with explicit `title`, MCP `ToolAnnotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, accurate `openWorldHint`), and the stable public schema `groundwork/1` (rated **A** for tool definitions on Glama). See the complete reference in the **[Tools Wiki](wiki/Tools-Reference.md)**.
 
 ### 🔍 Verify Module (npm / TypeScript AST & Project Audit Engine)
 
@@ -99,16 +99,18 @@ Denvora Groundwork is a **local MCP server** — it runs directly on your comput
 - **Read-Only Registry/CVE Tools:** `verify_package`, `verify_symbol`, `suggest_symbol`, `scan_vulnerabilities`, and optional `verify_project` CVE scans send read-only HTTPS queries strictly to `registry.npmjs.org` and `api.osv.dev`.
 - **Local Cache:** Registry metadata is cached locally at `~/.denvora/groundwork-cache` (configurable via `CACHE_DIR`; delete this folder anytime to clear cache).
 
-Choose **Plan A (NPX Local Execution)** or **Plan B (Local Git Clone & Build)**:
+Choose **Plan A (GitHub Packages)** or **Plan B (Local Git Clone & Build)**:
 
 ### 📦 Choose Your Installation Plan
 
 | Method | Best For | Prerequisites | Command |
 |---|---|---|---|
-| **Plan A: Instant via NPX** | Quickest local setup without manual git clone | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*or direct GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Local Clone & Build** | Offline use, source inspection, custom builds | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+| **Plan A: GitHub Packages** | Quickest published install (`@ardenpratamamaskuri404/denvora-groundwork`) | Node.js (>= 22) + GitHub Packages auth (`.npmrc`) | `npx -y @ardenpratamamaskuri404/denvora-groundwork` |
+| **Plan B: Local Clone & Build** | Offline use, no registry token, source inspection | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
 
-If using **Plan B**, clone and compile `dist/index.js` first:
+> **Registry note:** Releases are currently published to **[GitHub Packages](https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/packages)** as `@ardenpratamamaskuri404/denvora-groundwork` (public `npmjs.org` release is planned for `v1.0.0`). To use Plan A, add `@ardenpratamamaskuri404:registry=https://npm.pkg.github.com` and a GitHub token with `read:packages` in your `~/.npmrc`.
+
+If using **Plan B** (recommended for zero-auth local usage), clone and compile `dist/index.js` first:
 
 ```bash
 git clone https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp.git
@@ -127,13 +129,13 @@ npm run build
 
 Open **MCP Servers** in Antigravity → **Manage MCP Servers** → **View raw config** (`mcp_config.json`):
 
-**Plan A (Global via NPX):**
+**Plan A (GitHub Packages via NPX):**
 ```json
 {
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -156,13 +158,13 @@ Open **MCP Servers** in Antigravity → **Manage MCP Servers** → **View raw co
 
 Edit `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 
-**Plan A (Global via NPX):**
+**Plan A (GitHub Packages via NPX):**
 ```json
 {
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -185,7 +187,7 @@ Edit `%APPDATA%\Claude\claude_desktop_config.json` (Windows) or `~/Library/Appli
 In Cursor Settings → **Features** → **MCP** → **Add New MCP Server**:
 - **Name:** `denvora-groundwork`
 - **Type:** `command`
-- **Plan A Command:** `npx -y denvora-groundwork`
+- **Plan A Command:** `npx -y @ardenpratamamaskuri404/denvora-groundwork`
 - **Plan B Command:** `node /absolute/path/to/denvora-groundwork-mcp/dist/index.js`
 
 #### 4. Kiro IDE
@@ -197,7 +199,7 @@ Add to `.kiro/settings/mcp.json`:
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -205,7 +207,7 @@ Add to `.kiro/settings/mcp.json`:
 
 ### ✅ Verify Connection & How It Flows in Practice
 
-1. Restart or reload MCP servers in your IDE/client, then ask your AI: *"Check `groundwork_status`"* — it should report `version: "0.2.2"`, `toolCount: 12`, and `secretShield: "active"`.
+1. Restart or reload MCP servers in your IDE/client, then ask your AI: *"Check `groundwork_status`"* — it should report `version: "0.2.3"`, `toolCount: 12`, and `secretShield: "active"`.
 2. **Typical workflow:** `plan_mode` (route intent) → `plan_brainstorm` / `plan_template` (shape SDD spec) → `plan_check` (validate quality & zero secret leaks) → `verify_package` / `verify_symbol` / `verify_installed` (prove APIs before coding) → `plan_next_slice` (execute one verified task at a time) → `verify_project` (pre-release dependency & CVE check).
 
 ---
@@ -264,7 +266,7 @@ npm pack --dry-run
 
 ## Panduan Penggunaan & Instalasi (Bahasa Indonesia)
 
-Selamat datang di **Denvora Groundwork MCP (`v0.2.2`)**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran package dan kode secara deterministik serta menyusun rencana spesifikasi teknis (**Spec-Driven Development**) sebelum AI mulai menulis kode.
+Selamat datang di **Denvora Groundwork MCP (`v0.2.3`)**! Server MCP ini dibuat khusus untuk memverifikasi kebenaran package dan kode secara deterministik serta menyusun rencana spesifikasi teknis (**Spec-Driven Development**) sebelum AI mulai menulis kode.
 
 ### ❓ Mengapa AI Coding Membutuhkan Denvora Groundwork?
 
@@ -283,7 +285,7 @@ Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kir
 
 ---
 
-### 🌟 Fitur Utama Denvora Groundwork (`v0.2.2`)
+### 🌟 Fitur Utama Denvora Groundwork (`v0.2.3`)
 
 1. **Modul Verifikasi (6 Tools):**
    - **AST Declaration Analysis (`verify_symbol`):** Mengekstrak file `.d.ts` (termasuk `subpath` & fallback `@types/*`) dan memverifikasi export secara statis lewat TypeScript Compiler API (`verified`, `not_found`, atau `unverifiable`).
@@ -308,10 +310,12 @@ Saat ngoding dibantu AI Assistant (seperti Antigravity, Claude, Cursor, atau Kir
 
 | Metode | Cocok Untuk | Syarat | Cara Pakai |
 |---|---|---|---|
-| **Plan A: Instan via NPX** | Menjalankan lokal langsung tanpa clone repositori | Node.js (>= 22) | `npx -y denvora-groundwork`<br/>*atau dari GitHub:* `npx -y github:ardenpratamamaskuri404/denvora-groundwork-mcp` |
-| **Plan B: Klon Lokal & Build** | Penggunaan offline, inspeksi source, modifikasi lokal | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
+| **Plan A: GitHub Packages** | Instalasi langsung paket rilis (`@ardenpratamamaskuri404/denvora-groundwork`) | Node.js (>= 22) + token `read:packages` di `.npmrc` | `npx -y @ardenpratamamaskuri404/denvora-groundwork` |
+| **Plan B: Klon Lokal & Build** | Penggunaan offline tanpa token registry, inspeksi source | Git + Node.js (>= 22) | `node /path/to/denvora-groundwork-mcp/dist/index.js` |
 
-Jika memilih **Plan B (Klon Lokal)**, clone repositori dan jalankan build terlebih dahulu agar berkas `dist/index.js` tersedia:
+> **Catatan registry:** Saat ini rilis dipublikasikan di **[GitHub Packages](https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/packages)** sebagai `@ardenpratamamaskuri404/denvora-groundwork` (publikasi ke `npmjs.org` direncanakan pada `v1.0.0`). Untuk Plan A, tambahkan `@ardenpratamamaskuri404:registry=https://npm.pkg.github.com` dan token `read:packages` pada `~/.npmrc`.
+
+Jika memilih **Plan B (Klon Lokal — direkomendasikan tanpa auth)**, clone repositori dan jalankan build terlebih dahulu agar berkas `dist/index.js` tersedia:
 
 ```bash
 git clone https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp.git
@@ -326,13 +330,13 @@ npm run build
 
 Buka konfigurasi MCP (`mcp_config.json`) di Antigravity:
 
-**Plan A (Global via NPX):**
+**Plan A (GitHub Packages via NPX):**
 ```json
 {
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -355,13 +359,13 @@ Buka konfigurasi MCP (`mcp_config.json`) di Antigravity:
 
 Edit `%APPDATA%\Claude\claude_desktop_config.json` (Windows) atau `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 
-**Plan A (Global via NPX):**
+**Plan A (GitHub Packages via NPX):**
 ```json
 {
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -384,7 +388,7 @@ Edit `%APPDATA%\Claude\claude_desktop_config.json` (Windows) atau `~/Library/App
 Masuk ke **Cursor Settings** → **Features** → **MCP** → **Add New MCP Server**:
 - **Name:** `denvora-groundwork`
 - **Type:** `command`
-- **Perintah Plan A:** `npx -y denvora-groundwork`
+- **Perintah Plan A:** `npx -y @ardenpratamamaskuri404/denvora-groundwork`
 - **Perintah Plan B:** `node /absolute/path/to/denvora-groundwork-mcp/dist/index.js`
 
 #### 4. Kiro IDE
@@ -396,7 +400,7 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
   "mcpServers": {
     "denvora-groundwork": {
       "command": "npx",
-      "args": ["-y", "denvora-groundwork"]
+      "args": ["-y", "@ardenpratamamaskuri404/denvora-groundwork"]
     }
   }
 }
@@ -404,7 +408,7 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
 
 #### ✅ Cara Cek Koneksi & Alur Kerja Sehari-hari
 
-1. Setelah menyimpan konfigurasi di atas dan me-reload MCP di IDE, uji dengan meminta AI: *"Cek status koneksi Denvora Groundwork MCP (`groundwork_status`)."* Jika aktif, server akan menjawab `version: "0.2.2"`, `toolCount: 12`, dan `secretShield: "active"`.
+1. Setelah menyimpan konfigurasi di atas dan me-reload MCP di IDE, uji dengan meminta AI: *"Cek status koneksi Denvora Groundwork MCP (`groundwork_status`)."* Jika aktif, server akan menjawab `version: "0.2.3"`, `toolCount: 12`, dan `secretShield: "active"`.
 2. **Alur penggunaan praktis:**
    - **Tentukan mode:** `plan_mode` mengarahkan AI ke mode yang tepat (`advisor`, `brainstorm`, `plan`, `workflow`, `build`, `debug`, `review`).
    - **Rapikan rencana:** `plan_brainstorm` + `plan_template` menyusun spesifikasi SDD, lalu `plan_check` memastikan rencana bebas kata ambigu dan bebas kebocoran secret.
@@ -417,7 +421,7 @@ Tambahkan ke berkas `.kiro/settings/mcp.json`:
 
 | Nama Alat | Fungsi Singkat | Contoh Instruksi ke AI |
 |---|---|---|
-| `groundwork_status` | Memeriksa status kesehatan server (`v0.2.2`) dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
+| `groundwork_status` | Memeriksa status kesehatan server (`v0.2.3`) dan perisai privasi. | *"Cek status koneksi Denvora Groundwork MCP."* |
 | `verify_package` | Memeriksa eksistensi package npm, deprecation, lookalike, dan tipe TS. | *"Periksa apakah package `lucide-react` aman dan punya tipe bawaan."* |
 | `verify_symbol` | Memverifikasi method/class/type di `.d.ts` (mendukung `subpath` & `@types/*`). | *"Verifikasi apakah `zod` meng-export `z` sebelum dipakai."* |
 | `suggest_symbol` | Memberikan saran export terdekat lengkap dengan `kind` dan signature-nya. | *"Carikan nama fungsi format tanggal yang benar di `date-fns`."* |
