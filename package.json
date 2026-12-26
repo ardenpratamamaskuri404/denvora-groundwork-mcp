@@ -56,7 +56,7 @@
     "url": "https://github.com/ardenpratamamaskuri404/denvora-groundwork-mcp/issues"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "tar": "^8.1.9",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
